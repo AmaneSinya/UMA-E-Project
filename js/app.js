@@ -130,7 +130,7 @@
   function raceThumbSrc(raceName) {
     const race = S.raceByName(state, raceName);
     if (!race) return null;
-    return `Resource/race_thumb/thum_race_rt_000_${race.race_id}_00.png`;
+    return `assets/race_thumb/thum_race_rt_000_${race.race_id}_00.png`;
   }
 
   function closeRacePicker() {
