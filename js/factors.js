@@ -92,14 +92,20 @@
     ["jewelry", "쥬얼리", ["오팔 스테이크스", "터키석 스테이크스", "라피스 라줄리 스테이크스", "탄자나이트 스테이크스", "다이아몬드 스테이크스"], 3],
   ];
 
-  function buildHiddenFactors(races) {
-    const poolFactors = HIDDEN_RACE_POOL_FACTORS.map(([id, name, pool, min]) => makeRacePoolFactor(id, name, "hidden", pool, min));
-
-    const distances = ["단거리", "마일", "중거리", "장거리"];
+  // distance -> [G1 race names]; built once and shared (via factors.g1ByDistance)
+  // with app.js / optimizer.js / conflicts.js so the mapping has one source.
+  function buildG1ByDistance(races) {
     const g1ByDistance = {};
-    distances.forEach((d) => {
+    window.UmaState.DISTANCES.forEach((d) => {
       g1ByDistance[d] = races.filter((r) => r.grade === "G1" && r.distance === d).map((r) => r.name);
     });
+    return g1ByDistance;
+  }
+
+  function buildHiddenFactors(races, g1ByDistance) {
+    const poolFactors = HIDDEN_RACE_POOL_FACTORS.map(([id, name, pool, min]) => makeRacePoolFactor(id, name, "hidden", pool, min));
+
+    const distances = window.UmaState.DISTANCES;
     const allDistanceFactor = {
       id: "all_distance",
       name: "모든 거리 제패",
@@ -139,10 +145,12 @@
 
   window.UmaFactors = {
     build(races) {
+      const g1ByDistance = buildG1ByDistance(races);
       return {
         nickname: NICKNAME_FACTORS,
         g1: buildG1Factors(races),
-        hidden: buildHiddenFactors(races),
+        hidden: buildHiddenFactors(races, g1ByDistance),
+        g1ByDistance,
       };
     },
   };

@@ -20,8 +20,6 @@
 // makes this check slightly more conservative than reality, never less.
 
 (function () {
-  const DISTANCES = ["단거리", "마일", "중거리", "장거리"];
-
   function Graph() {
     this.adj = [];
   }
@@ -62,7 +60,7 @@
 
   // Returns [{ need, candidates }] describing what a factor still needs,
   // after crediting anything already covered by the locked target races.
-  function requirementNodesForFactor(factor, races, lockedPlannedNames) {
+  function requirementNodesForFactor(factor, g1ByDistance, lockedPlannedNames) {
     const nodes = [];
     if (factor.requiredAll) {
       factor.requiredAll.forEach((name) => {
@@ -77,8 +75,8 @@
       const need = Math.max(0, factor.min - have);
       if (need > 0) nodes.push({ need, candidates: factor.pool.filter((n) => !lockedPlannedNames.has(n)) });
     } else if (factor.id === "all_distance") {
-      DISTANCES.forEach((d) => {
-        const pool = races.filter((r) => r.grade === "G1" && r.distance === d).map((r) => r.name);
+      window.UmaState.DISTANCES.forEach((d) => {
+        const pool = g1ByDistance[d];
         if (pool.some((n) => lockedPlannedNames.has(n))) return;
         nodes.push({ need: 1, candidates: pool.filter((n) => !lockedPlannedNames.has(n)) });
       });
@@ -90,7 +88,7 @@
 
   // Can every listed factor's remaining requirement be met by assigning
   // distinct races to distinct free calendar slots, on top of what's locked?
-  function isFeasible(state, factorList) {
+  function isFeasible(state, factorList, g1ByDistance) {
     const lockedPlannedNames = new Set(
       Object.values(state.calendar).filter((e) => e.locked).map((e) => e.raceName)
     );
@@ -100,7 +98,7 @@
 
     const allNodes = [];
     factorList.forEach((f) => {
-      requirementNodesForFactor(f, state.races, lockedPlannedNames).forEach((n) => allNodes.push(n));
+      requirementNodesForFactor(f, g1ByDistance, lockedPlannedNames).forEach((n) => allNodes.push(n));
     });
     const requiredTotal = allNodes.reduce((sum, n) => sum + n.need, 0);
     if (requiredTotal === 0) return true;
@@ -152,13 +150,13 @@
       if (selectedFactorIds.has(f.id)) return;
       if (f.id === "win_streak") return;
       if (f.evaluate(planned, filledBools).satisfied) return;
-      if (isFeasible(state, [...selectedList, f])) return;
+      if (isFeasible(state, [...selectedList, f], factors.g1ByDistance)) return;
 
-      if (!isFeasible(state, [f])) {
+      if (!isFeasible(state, [f], factors.g1ByDistance)) {
         result.set(f.id, { reasons: [] });
         return;
       }
-      const culprits = selectedList.filter((sf) => !isFeasible(state, [f, sf]));
+      const culprits = selectedList.filter((sf) => !isFeasible(state, [f, sf], factors.g1ByDistance));
       result.set(f.id, { reasons: (culprits.length ? culprits : selectedList).map((c) => c.name) });
     });
     return result;

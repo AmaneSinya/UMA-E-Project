@@ -237,21 +237,26 @@ cal: Object.fromEntries(
 
 | # | 작업 | 파일 | 예상 규모 | 완료 |
 |---|---|---|---|---|
-| 1 | 갤러리 이미지 `loading="lazy"` (1-1) | app.js | 2줄 | ☐ |
-| 2 | `raceByName`/`getCharacter` Map화 (1-2) | state.js | ~10줄 | ☐ |
-| 3 | 핫루프 `plannedRaceNames` 호이스팅 (1-3) | optimizer.js | ~15줄 | ☐ |
-| 4 | `DISTANCES` 상수 일원화 (2-1) | state.js 외 4곳 | ~10줄 | ☐ |
-| 5 | `g1ByDistance` 공유 (2-2) | factors.js 외 3곳 | ~15줄 | ☐ |
-| 6 | `renderFactors` 중복 제거 (2-3) | app.js | -10줄 | ☐ |
-| 7 | `escape`/`unescape` 교체 (2-4) | app.js | ~6줄 | ☐ |
-| 8 | 썸네일 폴백 분기 + 헬퍼 추출 (2-5) | app.js | ~20줄 | ☐ |
-| 9 | 공유 URL에서 잠금 슬롯 제외 (2-6) | app.js | 3줄 | ☐ |
-| 10 | index.html 정리: favicon, type, src="" (3-1) | index.html | ~5줄 | ☐ |
-| 11 | 해시 복원 검증 (3-2) | app.js | ~10줄 | ☐ |
-| 12 | ESC로 모달 닫기 + role="dialog" (3-4 일부) | app.js, index.html | ~10줄 | ☐ |
-| 13 | 클립보드 폴백 (3-3) | app.js | ~5줄 | ☐ |
-| 14 | `100dvh` 적용 (3-5) | style.css | 1줄 | ☐ |
+| 1 | 갤러리 이미지 `loading="lazy"` (1-1) | app.js | 2줄 | ☑ |
+| 2 | `raceByName`/`getCharacter` Map화 (1-2) | state.js | ~10줄 | ☑ |
+| 3 | 핫루프 `plannedRaceNames` 호이스팅 (1-3) | optimizer.js | ~15줄 | ☑ |
+| 4 | `DISTANCES` 상수 일원화 (2-1) | state.js 외 4곳 | ~10줄 | ☑ |
+| 5 | `g1ByDistance` 공유 (2-2) | factors.js 외 3곳 | ~15줄 | ☑ |
+| 6 | `renderFactors` 중복 제거 (2-3) | app.js | -10줄 | ☑ |
+| 7 | `escape`/`unescape` 교체 (2-4) | app.js | ~6줄 | ☑ |
+| 8 | 썸네일 폴백 분기 + 헬퍼 추출 (2-5) | app.js | ~20줄 | ☑ |
+| 9 | 공유 URL에서 잠금 슬롯 제외 (2-6) | app.js | 3줄 | ☑ |
+| 10 | index.html 정리: favicon, type, src="" (3-1) | index.html | ~5줄 | ☑ |
+| 11 | 해시 복원 검증 (3-2) | app.js | ~10줄 | ☑ |
+| 12 | ESC로 모달 닫기 + role="dialog" (3-4 일부) | app.js, index.html | ~10줄 | ☑ |
+| 13 | 클립보드 폴백 (3-3) | app.js | ~5줄 | ☑ |
+| 14 | `100dvh` 적용 (3-5) | style.css | 1줄 | ☑ |
 | 15 | (별도 작업) 타일 `div`→`button` 접근성 개편 | app.js, style.css | 중규모 | ☐ |
-| 16 | (배포 시) gzip 확인 (3-6) | 호스팅 설정 | - | ☐ |
+| 16 | (배포 시) gzip 확인 (3-6) | 호스팅 설정 | - | ☑ GitHub Pages가 gzip/brotli 자동 적용 |
+
+> 2026-07-07 적용 완료: #1~#14. 스크립트 로딩도 `defer`로 `<head>` 이동(3-1 마지막 항목),
+> 로드 순서를 data → state → factors → optimizer → conflicts → app 으로 조정
+> (factors.js가 `UmaState.DISTANCES`를 참조하게 되어 state.js가 먼저 필요).
+> #15는 변경 범위가 커서 별도 작업으로 남김.
 
 **검증 방법 (각 항목 공통)**: 수정 후 브라우저에서 열어 ① 캐릭터 선택 → 목표 레이스 자동 배치 ② 인자 선택 → 최적화 → G1 채우기 ③ 링크 복사 → 새 탭에서 해시 URL 복원 ④ 갤러리 검색, 4가지 시나리오가 콘솔 에러 없이 동작하는지 확인한다. 특히 2번(Map화)·3번(호이스팅)·5번(g1ByDistance)은 동작 동일성이 핵심이므로 수정 전후 최적화 결과(안정성 점수·배치 결과)가 같은지 비교할 것.

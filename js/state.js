@@ -3,7 +3,9 @@
 (function () {
   const TIERS = ["주니어", "클래식", "시니어"];
   const HALVES = ["상반기", "하반기"];
-  const FILTER_KEYS = ["잔디", "더트", "단거리", "마일", "중거리", "장거리"];
+  const TERRAINS = ["잔디", "더트"];
+  const DISTANCES = ["단거리", "마일", "중거리", "장거리"];
+  const FILTER_KEYS = [...TERRAINS, ...DISTANCES];
   const SUMMER_MONTHS_HALVES = new Set(["7-상반기", "7-하반기", "8-상반기", "8-하반기"]);
 
   function slotKey(tier, month, half) {
@@ -59,6 +61,8 @@
       slots,
       slotIndex,
       raceSlotOptions,
+      raceIndex: new Map(races.map((r) => [r.name, r])),
+      charIndex: new Map(characters.map((c) => [c.char_id, c])),
       selectedCharId: null,
       filters: Object.fromEntries(FILTER_KEYS.map((k) => [k, false])),
       // calendar[slotKey] = { raceName, locked } | undefined
@@ -70,11 +74,11 @@
   }
 
   function getCharacter(state, charId) {
-    return state.characters.find((c) => c.char_id === charId) || null;
+    return state.charIndex.get(charId) || null;
   }
 
   function raceByName(state, name) {
-    return state.races.find((r) => r.name === name) || null;
+    return state.raceIndex.get(name) || null;
   }
 
   // Auto-toggle a filter ON when the matching aptitude is B or above, since
@@ -146,6 +150,8 @@
   window.UmaState = {
     TIERS,
     HALVES,
+    TERRAINS,
+    DISTANCES,
     FILTER_KEYS,
     createState,
     getCharacter,

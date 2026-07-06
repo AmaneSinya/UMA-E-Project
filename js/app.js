@@ -66,6 +66,8 @@
         tile.className = "gallery-tile" + (c.char_id === state.selectedCharId ? " current" : "");
         const img = document.createElement("img");
         img.src = `assets/icons/${c.char_id}.png`;
+        img.loading = "lazy";
+        img.decoding = "async";
         img.alt = c.name;
         tile.appendChild(img);
         const name = document.createElement("div");
@@ -133,6 +135,25 @@
     return `assets/race_thumb/thum_race_rt_000_${race.race_id}_00.png`;
   }
 
+  // Returns an <img> for the thumbnail, or a text fallback div when there is
+  // no source at all. The error listener covers only the "path exists but
+  // file is missing" case, swapping the image out for the same fallback.
+  function thumbOrFallback(src, altText, imgClass, fallbackClass) {
+    const makeFallback = () => {
+      const fallback = document.createElement("div");
+      fallback.className = fallbackClass;
+      fallback.textContent = altText;
+      return fallback;
+    };
+    if (!src) return makeFallback();
+    const img = document.createElement("img");
+    if (imgClass) img.className = imgClass;
+    img.src = src;
+    img.alt = altText;
+    img.addEventListener("error", () => img.replaceWith(makeFallback()));
+    return img;
+  }
+
   function closeRacePicker() {
     el.racePicker.classList.add("hidden");
     el.racePickerGrid.innerHTML = "";
@@ -161,18 +182,7 @@
       const tile = document.createElement("div");
       tile.className = "race-picker-tile" + (current && current.raceName === name ? " current" : "");
 
-      const src = raceThumbSrc(name);
-      const img = document.createElement("img");
-      img.src = src || "";
-      img.alt = name;
-      img.addEventListener("error", () => {
-        img.remove();
-        const fallback = document.createElement("div");
-        fallback.className = "race-picker-tile-fallback";
-        fallback.textContent = name;
-        tile.appendChild(fallback);
-      });
-      tile.appendChild(img);
+      tile.appendChild(thumbOrFallback(raceThumbSrc(name), name, "", "race-picker-tile-fallback"));
 
       if (planned.has(name) && (!current || current.raceName !== name)) {
         const tag = document.createElement("div");
@@ -208,19 +218,7 @@
         badge.textContent = "목표";
         div.appendChild(badge);
       }
-      const src = raceThumbSrc(entry.raceName);
-      const img = document.createElement("img");
-      img.className = "slot-thumb";
-      img.src = src || "";
-      img.alt = entry.raceName;
-      img.addEventListener("error", () => {
-        img.remove();
-        const fallback = document.createElement("div");
-        fallback.className = "slot-thumb-fallback";
-        fallback.textContent = entry.raceName;
-        div.appendChild(fallback);
-      });
-      div.appendChild(img);
+      div.appendChild(thumbOrFallback(raceThumbSrc(entry.raceName), entry.raceName, "slot-thumb", "slot-thumb-fallback"));
     } else {
       const plus = document.createElement("div");
       plus.className = "slot-plus";
@@ -294,8 +292,6 @@
     el.calendarExpandOverlay.classList.add("hidden");
   }
 
-  const DISTANCES = ["단거리", "마일", "중거리", "장거리"];
-
   function raceMatchesFilters(name) {
     const race = S.raceByName(state, name);
     return Boolean(race && state.filters[race.terrain] && state.filters[race.distance]);
@@ -325,8 +321,8 @@
       return available >= need;
     }
     if (factor.id === "all_distance") {
-      return DISTANCES.every((d) => {
-        const pool = state.races.filter((r) => r.grade === "G1" && r.distance === d).map((r) => r.name);
+      return S.DISTANCES.every((d) => {
+        const pool = factors.g1ByDistance[d];
         if (pool.some((n) => locked.has(n))) return true;
         if (!state.filters[d]) return false;
         return pool.some((n) => raceMatchesFilters(n));
@@ -380,14 +376,15 @@
     const filledBools = S.filledSlotBooleans(state);
     const conflicts = window.UmaConflicts.computeConflicts(state, factors, state.targetFactorSelections);
 
-    el.factorsNickname.innerHTML = "";
-    factors.nickname.filter(factorVisible).forEach((f) => el.factorsNickname.appendChild(factorChip(f, planned, filledBools, conflicts.get(f.id))));
-
-    el.factorsG1.innerHTML = "";
-    factors.g1.filter(factorVisible).forEach((f) => el.factorsG1.appendChild(factorChip(f, planned, filledBools, conflicts.get(f.id))));
-
-    el.factorsHidden.innerHTML = "";
-    factors.hidden.filter(factorVisible).forEach((f) => el.factorsHidden.appendChild(factorChip(f, planned, filledBools, conflicts.get(f.id))));
+    const groups = [
+      [factors.nickname, el.factorsNickname],
+      [factors.g1, el.factorsG1],
+      [factors.hidden, el.factorsHidden],
+    ];
+    groups.forEach(([list, container]) => {
+      container.innerHTML = "";
+      list.filter(factorVisible).forEach((f) => container.appendChild(factorChip(f, planned, filledBools, conflicts.get(f.id))));
+    });
   }
 
   function renderDescription() {
@@ -455,6 +452,13 @@
     if (e.target === el.calendarExpandOverlay) closeCalendarExpand();
   });
 
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!el.racePicker.classList.contains("hidden")) closeRacePicker();
+    else if (!el.gallery.classList.contains("hidden")) closeGallery();
+    else if (!el.calendarExpandOverlay.classList.contains("hidden")) closeCalendarExpand();
+  });
+
   el.optimizeBtn.addEventListener("click", () => {
     if (!state.selectedCharId) return;
     const result = O.optimizeRotation(state, factors, state.targetFactorSelections);
@@ -475,16 +479,24 @@
     const payload = {
       c: state.selectedCharId,
       f: state.filters,
-      cal: state.calendar,
+      // locked (target) slots are re-created automatically on character
+      // select, so only manual placements need to travel in the URL
+      cal: Object.fromEntries(
+        Object.entries(state.calendar).filter(([, e]) => !e.locked)
+      ),
       sel: [...state.targetFactorSelections],
     };
-    const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+    const bytes = new TextEncoder().encode(JSON.stringify(payload));
+    const encoded = btoa(String.fromCharCode(...bytes));
     const url = `${location.origin}${location.pathname}#${encoded}`;
     try {
       await navigator.clipboard.writeText(url);
       el.copyLinkBtn.textContent = "복사됨!";
     } catch (e) {
-      el.copyLinkBtn.textContent = "복사 실패 (브라우저 권한 확인)";
+      // navigator.clipboard requires a secure context (https/localhost);
+      // fall back to manual copy for file:// or plain http
+      window.prompt("자동 복사에 실패했습니다. 아래 URL을 직접 복사하세요.", url);
+      el.copyLinkBtn.textContent = "복사 실패 (수동 복사)";
     }
     setTimeout(() => (el.copyLinkBtn.textContent = "링크 복사"), 1500);
   });
@@ -492,13 +504,36 @@
   function restoreFromHash() {
     if (!location.hash || location.hash.length < 2) return false;
     try {
-      const payload = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1)))));
+      const bin = atob(location.hash.slice(1));
+      const payload = JSON.parse(new TextDecoder().decode(
+        Uint8Array.from(bin, (ch) => ch.charCodeAt(0))
+      ));
+
+      if (!S.getCharacter(state, payload.c)) return false;
       S.selectCharacter(state, payload.c);
-      Object.assign(state.filters, payload.f);
-      Object.entries(payload.cal || {}).forEach(([key, entry]) => {
-        if (!entry.locked) state.calendar[key] = entry;
+
+      const filters = payload.f || {};
+      S.FILTER_KEYS.forEach((key) => {
+        if (typeof filters[key] === "boolean") state.filters[key] = filters[key];
       });
-      state.targetFactorSelections = new Set(payload.sel || []);
+
+      // only restore entries that name a real race in a valid, still-empty
+      // slot the race can actually run in (locked slots were re-created by
+      // selectCharacter above)
+      Object.entries(payload.cal || {}).forEach(([key, entry]) => {
+        if (!entry || entry.locked || !entry.raceName) return;
+        if (!state.slotIndex.has(key) || state.calendar[key]) return;
+        if (!S.raceByName(state, entry.raceName)) return;
+        if (!(state.raceSlotOptions.get(entry.raceName) || []).includes(key)) return;
+        state.calendar[key] = { raceName: entry.raceName, locked: false };
+      });
+
+      const validFactorIds = new Set(
+        [...factors.nickname, ...factors.g1, ...factors.hidden].map((f) => f.id)
+      );
+      state.targetFactorSelections = new Set(
+        (payload.sel || []).filter((id) => validFactorIds.has(id))
+      );
       return true;
     } catch (e) {
       return false;

@@ -8,7 +8,8 @@ body {
 }
 
 .page {
-  height: 100vh;
+  height: 100vh; /* fallback for browsers without dvh */
+  height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -378,7 +379,6 @@ body {
 .factor-list-scroll {
   overflow-y: auto;
   scrollbar-width: none;
-  -ms-overflow-style: none;
 }
 
 .factor-list-scroll::-webkit-scrollbar {
@@ -661,7 +661,8 @@ body {
 
 .calendar-expand-modal {
   width: 100vw;
-  height: 100vh;
+  height: 100vh; /* fallback for browsers without dvh */
+  height: 100dvh;
   border-radius: 0;
 }
 
