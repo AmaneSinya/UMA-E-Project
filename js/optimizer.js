@@ -1,0 +1,264 @@
+// Stability score + rotation optimizer.
+//
+// Score rule (as specified by the user):
+//   - each maximal run of consecutive filled calendar slots costs:
+//       length 3      -> -2
+//       length 4      -> -5
+//       length >= 4   -> -5, then an extra -2 per additional race past 4
+//                        (5 -> -7, 6 -> -9, 7 -> -11, ...; uncapped, so
+//                        extending an already-long run always costs more)
+//     EXCEPT: if every slot from the 3rd slot of the run through its end is
+//     a target (locked) race, the run's penalty is waived entirely (0).
+//   - every filled slot inside 7월 전반 ~ 8월 후반 (any tier) costs -1
+
+(function () {
+  const S = window.UmaState;
+
+  function calcStability(state) {
+    const filled = S.filledSlotBooleans(state);
+    const slots = state.slots;
+    const streaks = [];
+    let runStart = null;
+
+    const isTargetSlot = (idx) => {
+      const entry = state.calendar[slots[idx].key];
+      return Boolean(entry && entry.locked);
+    };
+
+    for (let i = 0; i <= filled.length; i++) {
+      const isFilled = i < filled.length && filled[i];
+      if (isFilled && runStart === null) runStart = i;
+      if (!isFilled && runStart !== null) {
+        const length = i - runStart;
+        if (length >= 3) {
+          let exempt = true;
+          for (let j = runStart + 2; j < i; j++) {
+            if (!isTargetSlot(j)) { exempt = false; break; }
+          }
+          const penalty = exempt ? 0 : (length >= 4 ? -5 - 2 * (length - 4) : -2);
+          streaks.push({ startIdx: runStart, endIdx: i - 1, length, penalty, exempt, startLabel: slots[runStart].label, endLabel: slots[i - 1].label });
+        }
+        runStart = null;
+      }
+    }
+
+    let summerCount = 0;
+    slots.forEach((s, i) => {
+      if (s.isSummer && filled[i]) summerCount++;
+    });
+    const summerPenalty = -summerCount;
+    const streakPenalty = streaks.reduce((sum, s) => sum + s.penalty, 0);
+
+    return { total: streakPenalty + summerPenalty, streaks, summerCount, summerPenalty, streakPenalty };
+  }
+
+  // Simulates filling `key` and returns the resulting total stability score.
+  function scoreIfFilled(state, key) {
+    const prev = state.calendar[key];
+    state.calendar[key] = prev || { raceName: "__probe__", locked: false };
+    const score = calcStability(state).total;
+    if (prev) state.calendar[key] = prev;
+    else delete state.calendar[key];
+    return score;
+  }
+
+  // Among a race's valid, currently-empty slot options, pick the one that
+  // keeps the stability score highest (ties -> earliest chronologically).
+  function pickBestSlot(state, raceName, extraExcluded) {
+    const options = (state.raceSlotOptions.get(raceName) || []).filter((key) => !state.calendar[key] && !(extraExcluded && extraExcluded.has(key)));
+    if (options.length === 0) return null;
+    let best = null;
+    let bestScore = -Infinity;
+    options.forEach((key) => {
+      const score = scoreIfFilled(state, key);
+      if (score > bestScore) {
+        bestScore = score;
+        best = key;
+      }
+    });
+    return best;
+  }
+
+  // Places `raceName` in its best empty slot. Returns whether it ended up
+  // planned (already-planned counts as success). Does not warn on failure;
+  // callers decide whether a failure to place this particular race is
+  // actually a problem (e.g. it's fine if a pool candidate is skipped
+  // because the pool's minimum was already met by other candidates).
+  function tryAddRaceBestSlot(state, raceName) {
+    if (S.plannedRaceNames(state).has(raceName)) return true;
+    const key = pickBestSlot(state, raceName);
+    if (!key) return false;
+    state.calendar[key] = { raceName, locked: false };
+    return true;
+  }
+
+  function addRaceBestSlot(state, raceName, warnings) {
+    const added = tryAddRaceBestSlot(state, raceName);
+    if (!added) warnings.push(`"${raceName}" 레이스를 배치할 빈 슬롯을 찾지 못했습니다.`);
+    return added;
+  }
+
+  function clearNonLocked(state) {
+    Object.keys(state.calendar).forEach((key) => {
+      if (!state.calendar[key].locked) delete state.calendar[key];
+    });
+  }
+
+  function filteredCategories(state, race) {
+    return [race.terrain, race.distance].filter((cat) => !state.filters[cat]);
+  }
+
+  function warnIfFiltered(state, raceName, warnings) {
+    const race = S.raceByName(state, raceName);
+    if (!race) return;
+    const categories = filteredCategories(state, race);
+    if (categories.length) {
+      warnings.push(`목표로 선택한 "${raceName}"은(는) 현재 적성 필터로 제외된 카테고리(${categories.join("/")})에 속합니다.`);
+    }
+  }
+
+  function isRaceFiltered(state, raceName) {
+    const race = S.raceByName(state, raceName);
+    return race ? filteredCategories(state, race).length > 0 : false;
+  }
+
+  // For a flexible (any-of-these-will-do) requirement, try non-filtered
+  // races first and only fall back to filtered-out ones if there's no
+  // other way to satisfy the requirement.
+  function preferAllowed(state, names) {
+    const allowed = names.filter((n) => !isRaceFiltered(state, n));
+    const rest = names.filter((n) => isRaceFiltered(state, n));
+    return [...allowed, ...rest];
+  }
+
+  // Ensures at least one run of exactly length 2 exists, at zero extra
+  // stability cost when possible (a length-2 run is free; only length>=3 is
+  // penalized), by pairing an unused race next to an already-filled slot.
+  function ensureWinStreak(state, warnings) {
+    const filled = S.filledSlotBooleans(state);
+    for (let i = 0; i < filled.length; i++) {
+      if (!filled[i]) continue;
+      const neighbors = [i - 1, i + 1];
+      for (const n of neighbors) {
+        if (n < 0 || n >= filled.length || filled[n]) continue;
+        const beyond = n < i ? n - 1 : n + 1;
+        if (beyond >= 0 && beyond < filled.length && filled[beyond]) continue; // would create a length-3 run
+        const key = state.slots[n].key;
+        const candidate = state.races.find((r) => (state.raceSlotOptions.get(r.name) || []).includes(key) && !S.plannedRaceNames(state).has(r.name));
+        if (candidate) {
+          state.calendar[key] = { raceName: candidate.name, locked: false };
+          return true;
+        }
+      }
+    }
+    warnings.push("연전연승(연속 출전 2회) 조건을 만족할 빈 슬롯을 찾지 못했습니다.");
+    return false;
+  }
+
+  function optimizeRotation(state, factors, selectedFactorIds) {
+    const warnings = [];
+    clearNonLocked(state);
+
+    const selected = [];
+    ["nickname", "g1", "hidden"].forEach((cat) => {
+      factors[cat].forEach((f) => {
+        if (selectedFactorIds.has(f.id)) selected.push(f);
+      });
+    });
+
+    selected.forEach((factor) => {
+      if (factor.requiredAll) {
+        factor.requiredAll.forEach((raceName) => {
+          warnIfFiltered(state, raceName, warnings);
+          addRaceBestSlot(state, raceName, warnings);
+        });
+        factor.orGroups.forEach((pool) => {
+          const planned = S.plannedRaceNames(state);
+          if (pool.some((n) => planned.has(n))) return;
+          const pick = preferAllowed(state, pool).find((n) => (state.raceSlotOptions.get(n) || []).some((k) => !state.calendar[k]));
+          if (pick) {
+            warnIfFiltered(state, pick, warnings);
+            addRaceBestSlot(state, pick, warnings);
+          } else {
+            warnings.push(`"${factor.name}" 조건 중 [${pool.join(", ")}] 중 하나를 배치하지 못했습니다.`);
+          }
+        });
+      } else if (factor.pool && factor.min) {
+        let have = poolCount(state, factor.pool);
+        for (const raceName of preferAllowed(state, factor.pool)) {
+          if (have >= factor.min) break;
+          if (S.plannedRaceNames(state).has(raceName)) continue;
+          warnIfFiltered(state, raceName, warnings);
+          if (tryAddRaceBestSlot(state, raceName)) have++;
+        }
+        if (have < factor.min) {
+          warnings.push(`"${factor.name}" 조건(${factor.min}개 필요)을 다 채우지 못했습니다. (${have}/${factor.min})`);
+        }
+      } else if (factor.id === "all_distance") {
+        const distances = ["단거리", "마일", "중거리", "장거리"];
+        distances.forEach((d) => {
+          const planned = S.plannedRaceNames(state);
+          const g1sOfDistance = state.races.filter((r) => r.grade === "G1" && r.distance === d).map((r) => r.name);
+          if (g1sOfDistance.some((n) => planned.has(n))) return;
+          const pick = preferAllowed(state, g1sOfDistance).find((n) => (state.raceSlotOptions.get(n) || []).some((k) => !state.calendar[k]));
+          if (pick) addRaceBestSlot(state, pick, warnings);
+          else warnings.push(`모든 거리 제패: ${d} G1 레이스를 배치하지 못했습니다.`);
+        });
+      } else if (factor.id === "win_streak") {
+        ensureWinStreak(state, warnings);
+      }
+    });
+
+    return { warnings };
+  }
+
+  function poolCount(state, pool) {
+    const planned = S.plannedRaceNames(state);
+    return pool.filter((n) => planned.has(n)).length;
+  }
+
+  // Greedily fills as many still-unplanned, non-filtered G1 races as possible
+  // into empty slots, never letting the stability score drop below its value
+  // at the moment this is called. Repeats passes until nothing more fits,
+  // since each addition can change which slots are best for the remaining
+  // candidates.
+  function fillG1MaxStable(state) {
+    const floor = calcStability(state).total;
+    let addedCount = 0;
+    let addedAny = true;
+
+    while (addedAny) {
+      addedAny = false;
+      const planned = S.plannedRaceNames(state);
+      const candidates = state.races.filter(
+        (r) => r.grade === "G1" && !planned.has(r.name) && !isRaceFiltered(state, r.name)
+      );
+
+      candidates.forEach((race) => {
+        if (S.plannedRaceNames(state).has(race.name)) return;
+        const options = (state.raceSlotOptions.get(race.name) || []).filter((key) => !state.calendar[key]);
+        if (options.length === 0) return;
+
+        let best = null;
+        let bestScore = -Infinity;
+        options.forEach((key) => {
+          const score = scoreIfFilled(state, key);
+          if (score >= floor && score > bestScore) {
+            bestScore = score;
+            best = key;
+          }
+        });
+
+        if (best) {
+          state.calendar[best] = { raceName: race.name, locked: false };
+          addedAny = true;
+          addedCount++;
+        }
+      });
+    }
+
+    return { addedCount };
+  }
+
+  window.UmaOptimizer = { calcStability, optimizeRotation, fillG1MaxStable };
+})();

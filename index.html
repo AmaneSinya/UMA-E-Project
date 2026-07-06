@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>우마무스메 레이스 로테이션 설계</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="page">
+<div class="app">
+
+  <div class="column-stack">
+    <section class="panel panel-character">
+      <h2>캐릭터 정보 및 설정 창</h2>
+
+      <button type="button" id="chara-card-trigger" class="chara-card">
+        <img id="chara-icon" class="chara-icon" src="" alt="캐릭터 초상화">
+        <div id="chara-name" class="chara-name">캐릭터 이름</div>
+      </button>
+
+      <table class="aptitude-table" id="aptitude-terrain">
+        <thead><tr><th colspan="2">테레인 적성</th></tr></thead>
+        <tbody>
+          <tr><td>잔디</td><td>더트</td></tr>
+          <tr id="aptitude-terrain-row"><td>-</td><td>-</td></tr>
+        </tbody>
+      </table>
+
+      <table class="aptitude-table" id="aptitude-distance">
+        <thead><tr><th colspan="4">거리 적성</th></tr></thead>
+        <tbody>
+          <tr><td>단거리</td><td>마일</td><td>중거리</td><td>장거리</td></tr>
+          <tr id="aptitude-distance-row"><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+        </tbody>
+      </table>
+
+      <table class="aptitude-table" id="aptitude-style">
+        <thead><tr><th colspan="4">각질 적성</th></tr></thead>
+        <tbody>
+          <tr><td>도주</td><td>선행</td><td>선입</td><td>추입</td></tr>
+          <tr id="aptitude-style-row"><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+        </tbody>
+      </table>
+
+      <h3>별명 / 인자 필터링</h3>
+      <div class="filter-toggles" id="filter-toggles"></div>
+    </section>
+
+    <section class="panel panel-donate">
+      <h2>개발자 커피 후원하기</h2>
+      <div class="donate-links" id="donate-links">
+        <a href="https://toon.at/donate/amanesinya" target="_blank" rel="noopener noreferrer" class="donate-link donate-link-primary">☕ 커피 후원하기</a>
+      </div>
+    </section>
+  </div>
+
+  <div class="calendar-factors-row">
+    <section class="panel panel-calendar">
+      <div class="panel-header">
+        <span class="panel-header-spacer" aria-hidden="true"></span>
+        <h2>레이스 캘린더 창</h2>
+        <button type="button" id="calendar-expand-btn" class="icon-button" title="펼쳐보기" aria-label="펼쳐보기">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <polyline points="9 21 3 21 3 15"></polyline>
+            <line x1="21" y1="3" x2="14" y2="10"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="tier-tabs" id="tier-tabs"></div>
+      <div class="calendar-grid" id="calendar-grid"></div>
+    </section>
+
+    <section class="panel panel-factors">
+      <h2>목표 인자 선택 창</h2>
+      <div class="factor-group">
+        <h3>별명 인자</h3>
+        <div id="factors-nickname" class="factor-list"></div>
+      </div>
+      <div class="factor-group">
+        <h3>히든 인자</h3>
+        <div id="factors-hidden" class="factor-list"></div>
+      </div>
+      <div class="factor-group factor-group-fill">
+        <h3>G1 인자</h3>
+        <div id="factors-g1" class="factor-list factor-list-scroll"></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel panel-description">
+    <h2>설명 창</h2>
+    <h3>결과</h3>
+    <div id="result-text" class="description-text"></div>
+    <h3>경고</h3>
+    <div id="warning-text" class="description-text warning-text"></div>
+    <button id="copy-link-btn" class="action-button">링크 복사</button>
+  </section>
+
+</div>
+
+<div class="action-bar">
+  <button id="optimize-btn" class="action-button primary">로테이션 최적화</button>
+  <button id="fill-g1-btn" class="action-button" disabled>G1 레이스 최대한 채우기</button>
+</div>
+</div>
+
+<div id="character-gallery" class="gallery-overlay hidden">
+  <div class="gallery-modal">
+    <div class="gallery-header">
+      <input type="text" id="gallery-search" class="gallery-search" placeholder="캐릭터 이름 검색...">
+      <button type="button" id="gallery-close" class="gallery-close">닫기</button>
+    </div>
+    <div id="gallery-grid" class="gallery-grid"></div>
+  </div>
+</div>
+
+<div id="calendar-expand-overlay" class="gallery-overlay calendar-expand-overlay hidden">
+  <div class="gallery-modal calendar-expand-modal">
+    <div class="gallery-header">
+      <div class="race-picker-title">전체 레이스 캘린더 (주니어 ~ 시니어)</div>
+      <button type="button" id="calendar-expand-close" class="gallery-close">닫기</button>
+    </div>
+    <div id="calendar-expand-grid" class="calendar-expand-columns"></div>
+  </div>
+</div>
+
+<div id="race-picker" class="gallery-overlay hidden">
+  <div class="gallery-modal race-picker-modal">
+    <div class="gallery-header">
+      <div id="race-picker-title" class="race-picker-title"></div>
+      <button type="button" id="race-picker-close" class="gallery-close">닫기</button>
+    </div>
+    <div id="race-picker-grid" class="race-picker-grid"></div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/factors.js"></script>
+<script src="js/state.js"></script>
+<script src="js/optimizer.js"></script>
+<script src="js/conflicts.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
