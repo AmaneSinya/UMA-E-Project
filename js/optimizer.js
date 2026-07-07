@@ -62,17 +62,37 @@
     return score;
   }
 
+  // Number of immediately-adjacent calendar slots (prev/next chronologically)
+  // that are already filled. Used to break stability-score ties: a slot with
+  // fewer filled neighbors is less likely to turn into a costly 3+ run once
+  // later passes (more pool picks, G1 fill, manual edits) add more races.
+  function countFilledNeighbors(state, key) {
+    const idx = state.slotIndex.get(key);
+    let count = 0;
+    if (idx > 0 && state.calendar[state.slots[idx - 1].key]) count++;
+    if (idx < state.slots.length - 1 && state.calendar[state.slots[idx + 1].key]) count++;
+    return count;
+  }
+
   // Among a race's valid, currently-empty slot options, pick the one that
-  // keeps the stability score highest (ties -> earliest chronologically).
+  // keeps the stability score highest. Ties (e.g. a recurring race offered
+  // in both 클래식 and 시니어 of the same month, neither currently forming a
+  // penalized run) are broken toward whichever slot has fewer already-filled
+  // neighbors, since that option is less exposed to becoming a 3+ run once
+  // later races get added; only if that also ties do we fall back to
+  // earliest chronologically.
   function pickBestSlot(state, raceName, extraExcluded) {
     const options = (state.raceSlotOptions.get(raceName) || []).filter((key) => !state.calendar[key] && !(extraExcluded && extraExcluded.has(key)));
     if (options.length === 0) return null;
     let best = null;
     let bestScore = -Infinity;
+    let bestNeighborFill = Infinity;
     options.forEach((key) => {
       const score = scoreIfFilled(state, key);
-      if (score > bestScore) {
+      const neighborFill = countFilledNeighbors(state, key);
+      if (score > bestScore || (score === bestScore && neighborFill < bestNeighborFill)) {
         bestScore = score;
+        bestNeighborFill = neighborFill;
         best = key;
       }
     });
