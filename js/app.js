@@ -6,7 +6,6 @@
   const factors = window.UmaFactors.build(window.UMA_RACES);
   let activeTier = S.TIERS[0];
   let lastWarnings = [];
-  let hasOptimizedOnce = false;
 
   // slot key -> race names that could be scheduled there
   const slotToRaces = new Map();
@@ -78,9 +77,6 @@
           S.selectCharacter(state, c.char_id);
           state.targetFactorSelections.clear();
           lastWarnings = [];
-          hasOptimizedOnce = false;
-          el.fillG1Btn.disabled = true;
-          el.fillG1Btn.classList.remove("primary");
           closeGallery();
           renderAll();
         });
@@ -463,14 +459,11 @@
     if (!state.selectedCharId) return;
     const result = O.optimizeRotation(state, factors, state.targetFactorSelections);
     lastWarnings = result.warnings;
-    hasOptimizedOnce = true;
-    el.fillG1Btn.disabled = false;
-    el.fillG1Btn.classList.add("primary");
     renderAll();
   });
 
   el.fillG1Btn.addEventListener("click", () => {
-    if (!hasOptimizedOnce || !state.selectedCharId) return;
+    if (!state.selectedCharId) return;
     O.fillG1MaxStable(state);
     renderAll();
   });
@@ -525,7 +518,7 @@
         if (!state.slotIndex.has(key) || state.calendar[key]) return;
         if (!S.raceByName(state, entry.raceName)) return;
         if (!(state.raceSlotOptions.get(entry.raceName) || []).includes(key)) return;
-        state.calendar[key] = { raceName: entry.raceName, locked: false };
+        state.calendar[key] = { raceName: entry.raceName, locked: false, source: "manual" };
       });
 
       const validFactorIds = new Set(

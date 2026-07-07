@@ -110,7 +110,7 @@
     if (plannedSet.has(raceName)) return true;
     const key = pickBestSlot(state, raceName);
     if (!key) return false;
-    state.calendar[key] = { raceName, locked: false };
+    state.calendar[key] = { raceName, locked: false, source: "factor" };
     plannedSet.add(raceName);
     return true;
   }
@@ -121,9 +121,15 @@
     return added;
   }
 
-  function clearNonLocked(state) {
+  // Only clears entries this optimizer placed to satisfy a selected target
+  // factor ("source: factor"). Manual race-picker picks and G1-max-fill
+  // additions are left alone, so re-running the optimizer (e.g. after
+  // toggling factor checkboxes, or after a G1-max-fill pass) recomputes just
+  // the factor-driven part instead of wiping the whole non-locked calendar.
+  function clearFactorPlaced(state) {
     Object.keys(state.calendar).forEach((key) => {
-      if (!state.calendar[key].locked) delete state.calendar[key];
+      const entry = state.calendar[key];
+      if (!entry.locked && entry.source === "factor") delete state.calendar[key];
     });
   }
 
@@ -145,33 +151,52 @@
     return race ? filteredCategories(state, race).length > 0 : false;
   }
 
-  // For a flexible (any-of-these-will-do) requirement, try non-filtered
-  // races first and only fall back to filtered-out ones if there's no
-  // other way to satisfy the requirement.
-  function preferAllowed(state, names) {
-    const allowed = names.filter((n) => !isRaceFiltered(state, n));
-    const rest = names.filter((n) => isRaceFiltered(state, n));
-    return [...allowed, ...rest];
-  }
-
-  // Picks whichever of `names` currently has the fewest empty valid slots
-  // (and at least one). A race pinned to a single possible slot (e.g. a
-  // once-a-career race) needs to claim it before a race that can go in
-  // either of two tiers commits to a slot next to it — otherwise the
-  // flexible race's "this looks isolated" placement can get boxed in later
-  // by the rigid race landing right beside it, turning into a costly 3+ run
-  // that a same-score tie-break couldn't have foreseen.
-  function pickMostConstrained(state, names) {
-    let pick = null;
-    let pickOptionCount = Infinity;
-    names.forEach((n) => {
-      const optionCount = (state.raceSlotOptions.get(n) || []).filter((k) => !state.calendar[k]).length;
-      if (optionCount > 0 && optionCount < pickOptionCount) {
-        pickOptionCount = optionCount;
-        pick = n;
+  // Runs every still-open "pick N of these races" requirement together
+  // (across every selected factor at once, not one factor at a time), always
+  // committing whichever remaining candidate currently has the fewest open
+  // slots next. A race pinned to a single possible slot (e.g. a once-a-career
+  // race needed by one factor) has to claim it before a flexible race needed
+  // by a *different* factor commits to a slot next to it — otherwise the
+  // flexible race's "this looks isolated" placement can get boxed in later by
+  // the rigid race landing right beside it, turning into a costly 3+ run that
+  // a factor-by-factor pass (or a same-score tie-break) can't foresee.
+  //
+  // Runs in two rounds: non-filtered (aptitude-allowed) candidates first,
+  // then filtered ones, so aptitude preference still wins whenever a
+  // non-filtered candidate can satisfy a task.
+  function fillChoiceTasks(state, tasks, plannedSet, warnings) {
+    [false, true].forEach((allowFiltered) => {
+      let progressed = true;
+      while (progressed) {
+        progressed = false;
+        let pick = null;
+        let pickTask = null;
+        let pickOptionCount = Infinity;
+        tasks.forEach((task) => {
+          if (task.remaining <= 0) return;
+          task.candidates.forEach((n) => {
+            if (plannedSet.has(n)) return;
+            if (!allowFiltered && isRaceFiltered(state, n)) return;
+            const optionCount = (state.raceSlotOptions.get(n) || []).filter((k) => !state.calendar[k]).length;
+            if (optionCount > 0 && optionCount < pickOptionCount) {
+              pickOptionCount = optionCount;
+              pick = n;
+              pickTask = task;
+            }
+          });
+        });
+        if (!pick) continue;
+        warnIfFiltered(state, pick, warnings);
+        if (tryAddRaceBestSlot(state, pick, plannedSet)) {
+          pickTask.remaining -= 1;
+          progressed = true;
+        }
       }
     });
-    return pick;
+
+    tasks.forEach((task) => {
+      if (task.remaining > 0) warnings.push(task.warning(task.remaining));
+    });
   }
 
   // Ensures at least one run of exactly length 2 exists, at zero extra
@@ -189,7 +214,7 @@
         const key = state.slots[n].key;
         const candidate = state.races.find((r) => (state.raceSlotOptions.get(r.name) || []).includes(key) && !plannedSet.has(r.name));
         if (candidate) {
-          state.calendar[key] = { raceName: candidate.name, locked: false };
+          state.calendar[key] = { raceName: candidate.name, locked: false, source: "factor" };
           plannedSet.add(candidate.name);
           return true;
         }
@@ -201,7 +226,7 @@
 
   function optimizeRotation(state, factors, selectedFactorIds) {
     const warnings = [];
-    clearNonLocked(state);
+    clearFactorPlaced(state);
 
     const selected = [];
     ["nickname", "g1", "hidden"].forEach((cat) => {
@@ -213,7 +238,13 @@
     // Live Set of planned race names, kept in sync by tryAddRaceBestSlot /
     // ensureWinStreak so it's built once instead of per loop iteration.
     const planned = S.plannedRaceNames(state);
+    let winStreakFactor = null;
 
+    // requiredAll entries (crown factors) are not a choice, so place them
+    // immediately; everything else that involves picking N-of-a-set becomes
+    // a task and is resolved together, below, across every selected factor
+    // at once (see fillChoiceTasks).
+    const tasks = [];
     selected.forEach((factor) => {
       if (factor.requiredAll) {
         factor.requiredAll.forEach((raceName) => {
@@ -221,43 +252,39 @@
           addRaceBestSlot(state, raceName, planned, warnings);
         });
         factor.orGroups.forEach((pool) => {
-          if (pool.some((n) => planned.has(n))) return;
-          const pick = preferAllowed(state, pool).find((n) => (state.raceSlotOptions.get(n) || []).some((k) => !state.calendar[k]));
-          if (pick) {
-            warnIfFiltered(state, pick, warnings);
-            addRaceBestSlot(state, pick, planned, warnings);
-          } else {
-            warnings.push(`"${factor.name}" 조건 중 [${pool.join(", ")}] 중 하나를 배치하지 못했습니다.`);
-          }
+          tasks.push({
+            candidates: pool,
+            remaining: pool.some((n) => planned.has(n)) ? 0 : 1,
+            warning: () => `"${factor.name}" 조건 중 [${pool.join(", ")}] 중 하나를 배치하지 못했습니다.`,
+          });
         });
       } else if (factor.pool && factor.min) {
-        let have = factor.pool.filter((n) => planned.has(n)).length;
-        const allowed = factor.pool.filter((n) => !isRaceFiltered(state, n));
-        const rest = factor.pool.filter((n) => isRaceFiltered(state, n));
-        [allowed, rest].forEach((group) => {
-          while (have < factor.min) {
-            const pick = pickMostConstrained(state, group.filter((n) => !planned.has(n)));
-            if (!pick) break;
-            warnIfFiltered(state, pick, warnings);
-            if (tryAddRaceBestSlot(state, pick, planned)) have++;
-            else break;
-          }
+        const have = factor.pool.filter((n) => planned.has(n)).length;
+        tasks.push({
+          candidates: factor.pool,
+          remaining: Math.max(0, factor.min - have),
+          warning: (remaining) => `"${factor.name}" 조건(${factor.min}개 필요)을 다 채우지 못했습니다. (${factor.min - remaining}/${factor.min})`,
         });
-        if (have < factor.min) {
-          warnings.push(`"${factor.name}" 조건(${factor.min}개 필요)을 다 채우지 못했습니다. (${have}/${factor.min})`);
-        }
       } else if (factor.id === "all_distance") {
         S.DISTANCES.forEach((d) => {
           const g1sOfDistance = factors.g1ByDistance[d];
-          if (g1sOfDistance.some((n) => planned.has(n))) return;
-          const pick = preferAllowed(state, g1sOfDistance).find((n) => (state.raceSlotOptions.get(n) || []).some((k) => !state.calendar[k]));
-          if (pick) addRaceBestSlot(state, pick, planned, warnings);
-          else warnings.push(`모든 거리 제패: ${d} G1 레이스를 배치하지 못했습니다.`);
+          tasks.push({
+            candidates: g1sOfDistance,
+            remaining: g1sOfDistance.some((n) => planned.has(n)) ? 0 : 1,
+            warning: () => `모든 거리 제패: ${d} G1 레이스를 배치하지 못했습니다.`,
+          });
         });
       } else if (factor.id === "win_streak") {
-        ensureWinStreak(state, planned, warnings);
+        winStreakFactor = factor;
       }
     });
+
+    fillChoiceTasks(state, tasks, planned, warnings);
+
+    // Opportunistic and slot-shape-dependent (needs an actual adjacent empty
+    // slot next to something already filled), so it runs last, after every
+    // other factor has claimed its races.
+    if (winStreakFactor) ensureWinStreak(state, planned, warnings);
 
     return { warnings };
   }
@@ -294,7 +321,7 @@
         });
 
         if (best) {
-          state.calendar[best] = { raceName: race.name, locked: false };
+          state.calendar[best] = { raceName: race.name, locked: false, source: "g1fill" };
           planned.add(race.name);
           addedAny = true;
           addedCount++;

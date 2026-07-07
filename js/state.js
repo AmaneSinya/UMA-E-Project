@@ -130,7 +130,7 @@
     if (raceName === null) {
       delete state.calendar[key];
     } else {
-      state.calendar[key] = { raceName, locked: false };
+      state.calendar[key] = { raceName, locked: false, source: "manual" };
     }
     return true;
   }
