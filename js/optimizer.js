@@ -154,6 +154,26 @@
     return [...allowed, ...rest];
   }
 
+  // Picks whichever of `names` currently has the fewest empty valid slots
+  // (and at least one). A race pinned to a single possible slot (e.g. a
+  // once-a-career race) needs to claim it before a race that can go in
+  // either of two tiers commits to a slot next to it — otherwise the
+  // flexible race's "this looks isolated" placement can get boxed in later
+  // by the rigid race landing right beside it, turning into a costly 3+ run
+  // that a same-score tie-break couldn't have foreseen.
+  function pickMostConstrained(state, names) {
+    let pick = null;
+    let pickOptionCount = Infinity;
+    names.forEach((n) => {
+      const optionCount = (state.raceSlotOptions.get(n) || []).filter((k) => !state.calendar[k]).length;
+      if (optionCount > 0 && optionCount < pickOptionCount) {
+        pickOptionCount = optionCount;
+        pick = n;
+      }
+    });
+    return pick;
+  }
+
   // Ensures at least one run of exactly length 2 exists, at zero extra
   // stability cost when possible (a length-2 run is free; only length>=3 is
   // penalized), by pairing an unused race next to an already-filled slot.
@@ -212,12 +232,17 @@
         });
       } else if (factor.pool && factor.min) {
         let have = factor.pool.filter((n) => planned.has(n)).length;
-        for (const raceName of preferAllowed(state, factor.pool)) {
-          if (have >= factor.min) break;
-          if (planned.has(raceName)) continue;
-          warnIfFiltered(state, raceName, warnings);
-          if (tryAddRaceBestSlot(state, raceName, planned)) have++;
-        }
+        const allowed = factor.pool.filter((n) => !isRaceFiltered(state, n));
+        const rest = factor.pool.filter((n) => isRaceFiltered(state, n));
+        [allowed, rest].forEach((group) => {
+          while (have < factor.min) {
+            const pick = pickMostConstrained(state, group.filter((n) => !planned.has(n)));
+            if (!pick) break;
+            warnIfFiltered(state, pick, warnings);
+            if (tryAddRaceBestSlot(state, pick, planned)) have++;
+            else break;
+          }
+        });
         if (have < factor.min) {
           warnings.push(`"${factor.name}" 조건(${factor.min}개 필요)을 다 채우지 못했습니다. (${have}/${factor.min})`);
         }
