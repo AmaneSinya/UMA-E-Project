@@ -152,14 +152,23 @@
   }
 
   // Runs every still-open "pick N of these races" requirement together
-  // (across every selected factor at once, not one factor at a time), always
-  // committing whichever remaining candidate currently has the fewest open
-  // slots next. A race pinned to a single possible slot (e.g. a once-a-career
-  // race needed by one factor) has to claim it before a flexible race needed
-  // by a *different* factor commits to a slot next to it — otherwise the
-  // flexible race's "this looks isolated" placement can get boxed in later by
-  // the rigid race landing right beside it, turning into a costly 3+ run that
-  // a factor-by-factor pass (or a same-score tie-break) can't foresee.
+  // (across every selected factor at once, not one factor at a time).
+  // At each step, every remaining candidate (from every task) is scored by
+  // the best stability it could still achieve if committed right now; we
+  // always commit whichever candidate has the highest such score, breaking
+  // ties toward the candidate with fewer open slots left.
+  //
+  // Picking by least-damage-first (instead of by open-slot count alone)
+  // matters because two different tasks can compete for the very same
+  // slots: e.g. a required G1 and a hidden-factor pool race both only fit
+  // in this month's two tiers. If the G1 claims one of the two, the pool
+  // race's only remaining option can turn from "looks isolated" into "sits
+  // in a 3+ race run" — that only shows up in its *score*, not its open-slot
+  // count, so a flexible-but-safe alternative for the same pool requirement
+  // (still scoring 0) has to be able to win over forcing the now-costly one.
+  // When every open candidate is still cost-free (the common case), this
+  // reduces to the fewest-open-slots tiebreak, so a race pinned to one slot
+  // still claims it before a flexible one commits to a spot beside it.
   //
   // Runs in two rounds: non-filtered (aptitude-allowed) candidates first,
   // then filtered ones, so aptitude preference still wins whenever a
@@ -171,15 +180,23 @@
         progressed = false;
         let pick = null;
         let pickTask = null;
+        let pickScore = -Infinity;
         let pickOptionCount = Infinity;
         tasks.forEach((task) => {
           if (task.remaining <= 0) return;
           task.candidates.forEach((n) => {
             if (plannedSet.has(n)) return;
             if (!allowFiltered && isRaceFiltered(state, n)) return;
-            const optionCount = (state.raceSlotOptions.get(n) || []).filter((k) => !state.calendar[k]).length;
-            if (optionCount > 0 && optionCount < pickOptionCount) {
-              pickOptionCount = optionCount;
+            const options = (state.raceSlotOptions.get(n) || []).filter((k) => !state.calendar[k]);
+            if (options.length === 0) return;
+            let bestScore = -Infinity;
+            options.forEach((k) => {
+              const score = scoreIfFilled(state, k);
+              if (score > bestScore) bestScore = score;
+            });
+            if (bestScore > pickScore || (bestScore === pickScore && options.length < pickOptionCount)) {
+              pickScore = bestScore;
+              pickOptionCount = options.length;
               pick = n;
               pickTask = task;
             }
