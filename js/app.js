@@ -64,7 +64,7 @@
         const tile = document.createElement("div");
         tile.className = "gallery-tile" + (c.char_id === state.selectedCharId ? " current" : "");
         const img = document.createElement("img");
-        img.src = `assets/icons/${c.char_id}.png`;
+        img.src = `../assets/icons/${c.char_id}.png`;
         img.loading = "lazy";
         img.decoding = "async";
         img.alt = c.name;
@@ -98,7 +98,7 @@
   function renderCharacterPanel() {
     const character = S.getCharacter(state, state.selectedCharId);
     if (!character) return;
-    el.charaIcon.src = `assets/icons/${character.char_id}.png`;
+    el.charaIcon.src = `../assets/icons/${character.char_id}.png`;
     el.charaName.textContent = character.name;
 
     el.terrainRow.innerHTML = "";
@@ -128,7 +128,7 @@
   function raceThumbSrc(raceName) {
     const race = S.raceByName(state, raceName);
     if (!race) return null;
-    return `assets/race_thumb/thum_race_rt_000_${race.race_id}_00.png`;
+    return `../assets/race_thumb/thum_race_rt_000_${race.race_id}_00.png`;
   }
 
   // Returns an <img> for the thumbnail, or a text fallback div when there is

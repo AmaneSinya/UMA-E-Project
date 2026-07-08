@@ -16,7 +16,7 @@
 window.UmaPrecomp = (function () {
   'use strict';
 
-  var BASE = 'data/precomp/';
+  var BASE = '../data/precomp/';
   var store = {};      // courseId -> data(+_skillCharIdx) | null(로드 실패)
   var pending = {};    // courseId -> Promise
   var waiters = {};    // courseId -> [resolve]

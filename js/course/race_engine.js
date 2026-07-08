@@ -30,7 +30,7 @@ window.UmaRaceEngine = (function () {
   }
 
   // ---------- 워커 풀 ----------
-  var WORKER_SRC = 'js/course/race_worker.js';
+  var WORKER_SRC = '../js/course/race_worker.js';
   var pool = null;
   var nextReqId = 1;
 
@@ -105,8 +105,8 @@ window.UmaRaceEngine = (function () {
     if (window.UmaSkillTools && window.UstAdapter) {
       mainEngineReady = Promise.resolve();
     } else {
-      mainEngineReady = loadScript('js/course/vendor/uma_skill_tools.js')
-        .then(function () { return loadScript('js/course/ust_adapter.js'); });
+      mainEngineReady = loadScript('../js/course/vendor/uma_skill_tools.js')
+        .then(function () { return loadScript('../js/course/ust_adapter.js'); });
     }
     return mainEngineReady;
   }

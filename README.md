@@ -4,14 +4,16 @@
 
 | 서비스 | 진입 파일 | 한 줄 요약 |
 | --- | --- | --- |
-| **UMA-E Auto Scheduler** (우마이 오토 스케줄러) | `index.html` | 원하는 인자를 모두 얻으면서 컨디션 저하를 최소화하는 레이스 로테이션을 자동으로 설계 |
-| **UMA-E Race Simulator** (우마이 레이스 시뮬레이터) | `course.html` | 경기 조건별로 마신이득이 가장 큰 스킬과 이를 잘 살리는 캐릭터를 각질별로 추천 |
+| **UMA-E Auto Scheduler** (우마이 오토 스케줄러) | `Auto-Scheduler/index.html` | 원하는 인자를 모두 얻으면서 컨디션 저하를 최소화하는 레이스 로테이션을 자동으로 설계 |
+| **UMA-E Race Simulator** (우마이 레이스 시뮬레이터) | `Race-Simulator/index.html` | 경기 조건별로 마신이득이 가장 큰 스킬과 이를 잘 살리는 캐릭터를 각질별로 추천 |
+
+루트 `index.html`은 두 서비스로 이동할 수 있는 안내(랜딩) 페이지입니다.
 
 ---
 
 # 1. UMA-E Auto Scheduler (우마이 오토 스케줄러)
 
-> 진입 파일: `index.html`
+> 진입 파일: `Auto-Scheduler/index.html`
 
 우마무스메 육성 시 "어떤 레이스에 출전시켜야 원하는 인자(칭호/스킬)를 모두 얻으면서도, 연전으로 인한 컨디션 저하를 최소화할 수 있을까?" 를 대신 계산해주는 레이스 로테이션 자동 설계 웹 도구입니다.
 
@@ -66,7 +68,7 @@
 
 # 2. UMA-E Race Simulator (우마이 레이스 시뮬레이터)
 
-> 진입 파일: `course.html`
+> 진입 파일: `Race-Simulator/index.html`
 
 경기장·계절·날씨·마장 상태를 고르면, 해당 조건에서 **마신이득이 가장 큰 스킬**과 **그 스킬들을 가장 잘 활용하는 캐릭터**를 각질(도주/선행/선입/추입)별로 추천해주는 코스 스킬 분석기입니다.
 
@@ -93,8 +95,8 @@ python -m http.server 8000
 ```
 
 이후 브라우저에서 접속:
-- 오토 스케줄러: `http://localhost:8000/index.html`
-- 레이스 시뮬레이터: `http://localhost:8000/course.html`
+- 오토 스케줄러: `http://localhost:8000/Auto-Scheduler/`
+- 레이스 시뮬레이터: `http://localhost:8000/Race-Simulator/`
 
 > `file://`로 직접 여는 경우 일부 브라우저의 로컬 파일 로딩 제한으로 데이터가 정상적으로 로드되지 않을 수 있으니, 위와 같이 로컬 서버를 통해 여는 것을 권장합니다.
 

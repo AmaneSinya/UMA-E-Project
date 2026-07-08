@@ -3,151 +3,60 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="우마무스메 육성 레이스 로테이션 자동 설계 도구 — 목표 인자를 고르면 안정성 점수가 가장 높은 출주 일정을 자동으로 짜 줍니다.">
-<title>UMA-E Auto Scheduler</title>
+<meta name="description" content="UMA-E Project — 우마무스메 육성을 돕는 웹 도구 모음 (오토 스케줄러 / 레이스 시뮬레이터)">
+<title>UMA-E Project</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏇</text></svg>">
-<link rel="stylesheet" href="css/style.css">
-<script src="js/data.js" defer></script>
-<script src="js/state.js" defer></script>
-<script src="js/factors.js" defer></script>
-<script src="js/optimizer.js" defer></script>
-<script src="js/conflicts.js" defer></script>
-<script src="js/app.js" defer></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    background: #f0f0f0;
+    color: #222;
+  }
+  .landing {
+    max-width: 640px;
+    width: 100%;
+    padding: 32px;
+  }
+  h1 { font-size: 26px; margin: 0 0 8px; }
+  p.lead { color: #555; margin: 0 0 28px; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .card {
+    display: block;
+    padding: 20px;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    text-decoration: none;
+    color: inherit;
+  }
+  .card:hover { border-color: #999; }
+  .card h2 { font-size: 17px; margin: 0 0 6px; }
+  .card p { font-size: 13px; color: #666; margin: 0; line-height: 1.5; }
+  @media (max-width: 520px) {
+    .cards { grid-template-columns: 1fr; }
+  }
+</style>
 </head>
 <body>
-<div class="page">
-<header class="site-header">
-  <h1>🏇 UMA-E Auto Scheduler</h1>
-  <a class="nav-link" href="course.html">레이스 시뮬레이터 →</a>
-</header>
-<div class="app">
-
-  <div class="column-stack">
-    <section class="panel panel-character">
-      <h2>캐릭터 정보 및 설정 창</h2>
-
-      <button type="button" id="chara-card-trigger" class="chara-card">
-        <img id="chara-icon" class="chara-icon" alt="캐릭터 초상화">
-        <div id="chara-name" class="chara-name">캐릭터 이름</div>
-      </button>
-
-      <table class="aptitude-table" id="aptitude-terrain">
-        <thead><tr><th colspan="2">테레인 적성</th></tr></thead>
-        <tbody>
-          <tr><td>잔디</td><td>더트</td></tr>
-          <tr id="aptitude-terrain-row"><td>-</td><td>-</td></tr>
-        </tbody>
-      </table>
-
-      <table class="aptitude-table" id="aptitude-distance">
-        <thead><tr><th colspan="4">거리 적성</th></tr></thead>
-        <tbody>
-          <tr><td>단거리</td><td>마일</td><td>중거리</td><td>장거리</td></tr>
-          <tr id="aptitude-distance-row"><td>-</td><td>-</td><td>-</td><td>-</td></tr>
-        </tbody>
-      </table>
-
-      <table class="aptitude-table" id="aptitude-style">
-        <thead><tr><th colspan="4">각질 적성</th></tr></thead>
-        <tbody>
-          <tr><td>도주</td><td>선행</td><td>선입</td><td>추입</td></tr>
-          <tr id="aptitude-style-row"><td>-</td><td>-</td><td>-</td><td>-</td></tr>
-        </tbody>
-      </table>
-
-      <h3>별명 / 인자 필터링</h3>
-      <div class="filter-toggles" id="filter-toggles"></div>
-    </section>
-
-    <section class="panel panel-donate">
-      <h2>개발자 커피 후원하기</h2>
-      <div class="donate-links" id="donate-links">
-        <a href="https://toon.at/donate/amanesinya" target="_blank" rel="noopener noreferrer" class="donate-link donate-link-primary">☕ 커피 후원하기</a>
-      </div>
-    </section>
-  </div>
-
-  <div class="calendar-factors-row">
-    <section class="panel panel-calendar">
-      <div class="panel-header">
-        <span class="panel-header-spacer" aria-hidden="true"></span>
-        <h2>레이스 캘린더 창</h2>
-        <button type="button" id="calendar-expand-btn" class="icon-button" title="펼쳐보기" aria-label="펼쳐보기">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="15 3 21 3 21 9"></polyline>
-            <polyline points="9 21 3 21 3 15"></polyline>
-            <line x1="21" y1="3" x2="14" y2="10"></line>
-            <line x1="3" y1="21" x2="10" y2="14"></line>
-          </svg>
-        </button>
-      </div>
-      <div class="tier-tabs" id="tier-tabs"></div>
-      <div class="calendar-grid" id="calendar-grid"></div>
-    </section>
-
-    <section class="panel panel-factors">
-      <h2>목표 인자 선택 창</h2>
-      <div class="factor-group">
-        <h3>별명 인자</h3>
-        <div id="factors-nickname" class="factor-list"></div>
-      </div>
-      <div class="factor-group">
-        <h3>히든 인자</h3>
-        <div id="factors-hidden" class="factor-list"></div>
-      </div>
-      <div class="factor-group factor-group-fill">
-        <h3>G1 인자</h3>
-        <div id="factors-g1" class="factor-list factor-list-scroll"></div>
-      </div>
-    </section>
-  </div>
-
-  <section class="panel panel-description">
-    <h2>설명 창</h2>
-    <h3>결과</h3>
-    <div id="result-text" class="description-text"></div>
-    <h3>경고</h3>
-    <div id="warning-text" class="description-text warning-text"></div>
-    <button type="button" id="copy-link-btn" class="action-button">링크 복사</button>
-  </section>
-
-</div>
-
-<div class="action-bar">
-  <button type="button" id="optimize-btn" class="action-button primary">로테이션 최적화</button>
-  <button type="button" id="fill-g1-btn" class="action-button">G1 레이스 최대한 채우기</button>
-</div>
-</div>
-
-<div id="character-gallery" class="gallery-overlay hidden" role="dialog" aria-modal="true" aria-label="캐릭터 선택">
-  <div class="gallery-modal">
-    <div class="gallery-header">
-      <input type="text" id="gallery-search" class="gallery-search" placeholder="캐릭터 이름 검색...">
-      <button type="button" id="gallery-close" class="gallery-close">닫기</button>
-    </div>
-    <div id="gallery-grid" class="gallery-grid"></div>
+<div class="landing">
+  <h1>🏇 UMA-E Project</h1>
+  <p class="lead">우마무스메 육성을 돕는 웹 도구 모음입니다. 이용할 서비스를 선택하세요.</p>
+  <div class="cards">
+    <a class="card" href="Auto-Scheduler/">
+      <h2>UMA-E Auto Scheduler</h2>
+      <p>원하는 인자를 모두 얻으면서 컨디션 저하를 최소화하는 레이스 로테이션을 자동으로 설계합니다.</p>
+    </a>
+    <a class="card" href="Race-Simulator/">
+      <h2>UMA-E Race Simulator</h2>
+      <p>경기 조건별로 마신이득이 가장 큰 스킬과 이를 잘 살리는 캐릭터를 각질별로 추천합니다.</p>
+    </a>
   </div>
 </div>
-
-<div id="calendar-expand-overlay" class="gallery-overlay calendar-expand-overlay hidden" role="dialog" aria-modal="true" aria-label="전체 레이스 캘린더">
-  <div class="gallery-modal calendar-expand-modal">
-    <div class="gallery-header">
-      <div class="race-picker-title">전체 레이스 캘린더 (주니어 ~ 시니어)</div>
-      <button type="button" id="calendar-expand-close" class="gallery-close">닫기</button>
-    </div>
-    <div id="calendar-expand-grid" class="calendar-expand-columns"></div>
-  </div>
-</div>
-
-<div id="race-picker" class="gallery-overlay hidden" role="dialog" aria-modal="true" aria-label="레이스 선택">
-  <div class="gallery-modal race-picker-modal">
-    <div class="gallery-header">
-      <div id="race-picker-title" class="race-picker-title"></div>
-      <button type="button" id="race-picker-close" class="gallery-close">닫기</button>
-    </div>
-    <div id="race-picker-grid" class="race-picker-grid"></div>
-  </div>
-</div>
-
 </body>
 </html>
