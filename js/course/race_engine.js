@@ -174,6 +174,7 @@ window.UmaRaceEngine = (function () {
     var out = {};
     var todo = [];
     var seen = {};
+    var PC = window.UmaPrecomp;
 
     jobs.forEach(function (j) {
       var key = jobKey(ctx, j.skillId, j.style, j.apt);
@@ -181,10 +182,22 @@ window.UmaRaceEngine = (function () {
       if (cache[key]) { out[key] = cache[key]; return; }
       if (seen[key]) return;
       seen[key] = true;
+      // 사전계산 히트 → 라이브 계산 생략
+      if (PC && PC.has(ctx.courseId)) {
+        var pre = PC.get(ctx, String(j.skillId), j.style, j.apt);
+        if (pre) { cache[key] = pre; out[key] = pre; return; }
+      }
       todo.push(j);
     });
 
-    if (!todo.length) return Promise.resolve(out);
+    if (!todo.length) {
+      // 전량 사전계산 히트 — 진행 콜백 규약을 위해 한 번 흘려준다
+      if (onProgress) {
+        var all = Object.keys(out).map(function (k) { return { key: k, res: out[k] }; });
+        if (all.length) onProgress(all);
+      }
+      return Promise.resolve(out);
+    }
 
     var workers = getPool();
     var promises = [];

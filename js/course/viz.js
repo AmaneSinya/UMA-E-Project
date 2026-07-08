@@ -99,7 +99,7 @@ window.UmaViz = (function () {
     var lastCornerEnd = events.length ? events[events.length - 1].end : 0;
     events.forEach(function (e, i) {
       if (e.start > pos) {
-        segs.push({ start: pos, end: e.start, color: '#d9d9d9', label: pos === 0 ? '' : '직선', mark: pos > 0 });
+        segs.push({ start: pos, end: e.start, color: '#d9d9d9', label: pos === 0 ? '초기 직선' : '직선', mark: pos > 0 });
       }
       var isFinal = i === events.length - 1;
       segs.push({

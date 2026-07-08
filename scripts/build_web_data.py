@@ -8,10 +8,11 @@ Inputs:
   master.mdb              - skill pt costs, card unique-skill mapping
 
 Outputs (window globals, UTF-8):
-  js/course/data_courses.js -> UMA_COURSE_DATA
-  js/course/data_skills.js  -> UMA_SKILL_DATA
-  js/course/data_cards.js   -> UMA_CARD_DATA
-  js/course/data_params.js  -> UMA_PARAM_DATA
+  js/course/data_courses.js       -> UMA_COURSE_DATA
+  js/course/data_skills.js        -> UMA_SKILL_DATA
+  js/course/data_cards.js         -> UMA_CARD_DATA
+  js/course/data_params.js        -> UMA_PARAM_DATA
+  js/course/data_skill_sources.js -> UMA_SKILL_SOURCES
 """
 import json
 import os
@@ -50,6 +51,10 @@ def build_courses():
 
     tracks = {}
     for r in con.execute('SELECT id, name_kr FROM race_tracks'):
+        # Skip racecourses whose name is still raw Japanese (kana): these are
+        # overseas tracks not yet localized / released on the KR server.
+        if is_untranslated(r['name_kr'], ''):
+            continue
         tracks[str(r['id'])] = r['name_kr']
 
     status = {}
@@ -59,6 +64,8 @@ def build_courses():
     courses = {}
     for r in con.execute('SELECT * FROM race_course_sets'):
         cid = r['id']
+        if str(r['race_track_id']) not in tracks:
+            continue  # drop courses belonging to a filtered-out track
         courses[str(cid)] = {
             'track': r['race_track_id'],
             'dist': r['distance'],
@@ -187,6 +194,12 @@ def build_cards():
     for r in con.execute('SELECT card_id, skill_id, need_rank FROM card_available_skills'):
         avail.setdefault(r['card_id'], []).append([r['skill_id'], r['need_rank']])
 
+    # trainee-card costume label (text_data category 5 = "[의상명]"); different
+    # costumes of the same character are distinct trainees with distinct kits.
+    outfit_of = {}
+    for idx, txt in mdb.execute('SELECT "index", text FROM text_data WHERE category = 5'):
+        outfit_of[idx] = (txt or '').strip('[]【】「」 ')
+
     cards = []
     for r in con.execute('SELECT * FROM cards ORDER BY card_id'):
         cid = r['card_id']
@@ -194,6 +207,7 @@ def build_cards():
             'id': cid,
             'chara': r['chara_id'],
             'name': r['chara_name'],
+            'outfit': outfit_of.get(cid, ''),
             'rarity': r['default_rarity'],
             'style': r['running_style'],
             'unique': unique_of.get(cid, 0),
@@ -204,6 +218,71 @@ def build_cards():
     con.close()
     mdb.close()
     return {'cards': cards}
+
+
+def build_skill_sources():
+    """Support-card hint routes for each skill.
+
+    Character self-hold routes are derived in the browser from the already
+    exported card data (card.innate / card.skills), so only the support-card
+    side needs a dedicated table here.
+
+    Linkage: support_card_data.skill_set_id -> single_mode_hint_gain.hint_id,
+    whose hint_value_1 is the hinted skill id. Card display metadata (name,
+    rarity, training type) comes from uma_skills.db's support_cards table plus
+    the command_id in master.mdb.
+    """
+    sk = sqlite3.connect(os.path.join(DATA, 'uma_skills.db'))
+    mdb = sqlite3.connect(MASTER_MDB)
+
+    # command_id -> training type (verified against known cards)
+    TYPE_BY_CMD = {101: 'speed', 102: 'power', 103: 'guts', 105: 'stamina', 106: 'wisdom'}
+
+    # support card -> (hint skill_set, command_id)
+    hintset_of = {}
+    cmd_of = {}
+    for cid, ss, cmd in mdb.execute('SELECT id, skill_set_id, command_id FROM support_card_data'):
+        hintset_of[cid] = ss
+        cmd_of[cid] = cmd
+
+    # hint skill_set -> [skill_id]; hint_gain_type 0 rows carry a skill id in
+    # hint_value_1 (type 1 rows are stat hints with small param ids, skipped).
+    hints_by_set = {}
+    for hint_id, skid in mdb.execute(
+            'SELECT hint_id, hint_value_1 FROM single_mode_hint_gain WHERE hint_gain_type = 0'):
+        hints_by_set.setdefault(hint_id, set()).add(skid)
+
+    # support card display metadata (names are UTF-8 in this DB)
+    meta = {}
+    for cid, title, rarity, sc_type in sk.execute(
+            'SELECT support_card_id, title, rarity, support_card_type FROM support_cards'):
+        cmd = cmd_of.get(cid, 0)
+        if cmd in TYPE_BY_CMD:
+            typ = TYPE_BY_CMD[cmd]
+        elif sc_type == 3:
+            typ = 'group'
+        else:
+            typ = 'friend'
+        meta[cid] = {'name': title, 'rarity': rarity, 'type': typ}
+
+    # skill_id -> [support_card_id]
+    hints = {}
+    for cid, ss in hintset_of.items():
+        if cid not in meta:
+            continue
+        for skid in hints_by_set.get(ss, ()):
+            hints.setdefault(str(skid), []).append(cid)
+
+    # keep only support cards actually referenced, and sort by rarity desc
+    used = set()
+    for lst in hints.values():
+        lst.sort(key=lambda c: (-meta[c]['rarity'], c))
+        used.update(lst)
+    supports = {str(c): meta[c] for c in used}
+
+    sk.close()
+    mdb.close()
+    return {'hints': hints, 'supports': supports}
 
 
 def build_params():
@@ -222,6 +301,7 @@ def main():
     write_js('data_courses.js', 'UMA_COURSE_DATA', build_courses())
     write_js('data_skills.js', 'UMA_SKILL_DATA', build_skills())
     write_js('data_cards.js', 'UMA_CARD_DATA', build_cards())
+    write_js('data_skill_sources.js', 'UMA_SKILL_SOURCES', build_skill_sources())
     write_js('data_params.js', 'UMA_PARAM_DATA', build_params())
 
 

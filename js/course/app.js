@@ -7,7 +7,7 @@
   var STYLE_NAMES = { 0: '공용', 1: '도주', 2: '선행', 3: '선입', 4: '추입' };
   var SEASONS = { 1: '봄', 2: '여름', 3: '가을', 4: '겨울', 5: '초봄' };
   var WEATHERS = { 1: '맑음', 2: '흐림', 3: '비', 4: '눈' };
-  var GROUND_CONDS = { 1: '양호', 2: '다소 무거움', 3: '무거움', 4: '불량' };
+  var GROUND_CONDS = { 1: '양호', 2: '다습', 3: '포화', 4: '불량' };
   var GROUND_NAMES = { 1: '잔디', 2: '더트' };
   var INOUT = { 1: '', 2: ' 외측', 3: ' 외→내' };
 
@@ -23,8 +23,33 @@
   var DATA = window.UMA_COURSE_DATA;
   var SKILLS = window.UMA_SKILL_DATA.skills;
   var CARDS = window.UMA_CARD_DATA.cards;
+  var SOURCES = window.UMA_SKILL_SOURCES || { hints: {}, supports: {} };
 
   Object.keys(SKILLS).forEach(function (sid) { SKILLS[sid].id = sid; });
+
+  // 캐릭터 이름 + 의상 버전 (의상마다 성능이 다르므로 함께 표기)
+  function charLabel(card) {
+    return card.outfit ? esc(card.name) + ' <span class="char-outfit">(' + esc(card.outfit) + ')</span>' : esc(card.name);
+  }
+
+  // 스킬ID -> 자체 보유 캐릭터 역인덱스 (고유기/육성 습득 스킬). 같은 캐릭터라도
+  // 의상이 다르면 별도 트레이너이므로 (캐릭터+의상) 단위로 구분해 보관.
+  var CHAR_ROUTE = {};
+  (function buildCharRoute() {
+    CARDS.forEach(function (card) {
+      var sids = {};
+      (card.innate || []).forEach(function (s) { sids[String(s)] = 1; });
+      (card.skills || []).forEach(function (s) { sids[String(s[0])] = 1; });
+      if (card.unique) sids[String(card.unique)] = 1;
+      var key = card.chara + '|' + (card.outfit || '');
+      Object.keys(sids).forEach(function (sid) {
+        var byOutfit = CHAR_ROUTE[sid] || (CHAR_ROUTE[sid] = {});
+        var ex = byOutfit[key];
+        // 같은 의상 중복(예: 사전등록판) 은 레어도 높은 카드로 대표
+        if (!ex || (card.rarity || 0) > (ex.rarity || 0)) byOutfit[key] = card;
+      });
+    });
+  })();
 
   // ---------- 셀렉터 구성 ----------
   function initSelectors() {
@@ -92,6 +117,43 @@
         renderSkillList();   // 재계산 없이 정렬만
       });
     });
+  }
+
+  // ---------- 스킬 등급 색상 (일반/강화/진화/패시브) ----------
+  function skillCat(sk) {
+    if (sk.blocks && sk.blocks.length === 1 && sk.blocks[0].dur === -1) return 'passive';
+    if (sk.rarity === 5) return 'pink';
+    if (sk.rarity === 2 || sk.rarity === 4) return 'gold';
+    return 'normal';
+  }
+
+  function skillCatTag(cat) {
+    if (cat === 'pink') return '<span class="tag tag-pink">진화</span>';
+    if (cat === 'gold') return '<span class="tag tag-gold">금</span>';
+    if (cat === 'passive') return '<span class="tag tag-green">패시브</span>';
+    return '';
+  }
+
+  // opts: { rank, styleTag, uniqueTag }
+  function skillRowInner(sk, res, opts) {
+    opts = opts || {};
+    var rankHtml = opts.rank != null ? '<div class="skill-rank">' + opts.rank + '</div>' : '';
+    var styleTag = opts.styleTag ? '<span class="tag tag-style">' + esc(opts.styleTag) + '</span>' : '';
+    var uniqueTag = opts.uniqueTag ? '<span class="tag tag-gold">고유</span>' : '';
+    var catTag = opts.uniqueTag ? '' : skillCatTag(skillCat(sk));
+    var descLine = sk.desc ? '<div class="skill-desc">' + esc(sk.desc.split(/\\n|\n/)[0] || '') + '</div>' : '';
+    var perPt = res.perPt != null ? res.perPt : (sk.cost > 0 ? res.bashin / sk.cost * 100 : 0);
+    var costLine = sk.cost ? ' · ' + sk.cost + 'pt당 ' + perPt.toFixed(2) : '';
+    return rankHtml +
+      '<div class="skill-main">' +
+      '  <div class="skill-name">' + esc(sk.name) + styleTag + uniqueTag + catTag + '</div>' +
+      descLine +
+      '</div>' +
+      '<div class="skill-nums">' +
+      '  <div class="skill-bashin">' + res.bashin.toFixed(2) + '<span class="unit">마신</span></div>' +
+      '  <div class="skill-sub">범위 ' + Math.max(res.min || 0, 0).toFixed(2) + '~' + (res.max || 0).toFixed(2) + costLine + '</div>' +
+      '  <div class="skill-sub">발동 기대 ' + Math.round((res.prob || 0) * 100) + '%</div>' +
+      '</div>';
   }
 
   // ---------- 스킬 리스트 (비동기) ----------
@@ -174,23 +236,9 @@
     var frag = document.createDocumentFragment();
     entries.slice(0, 120).forEach(function (e, i) {
       var row = document.createElement('div');
-      row.className = 'skill-row rarity-' + e.sk.rarity;
-      var eff = e.res.perPt;
-      row.innerHTML =
-        '<div class="skill-rank">' + (i + 1) + '</div>' +
-        '<div class="skill-main">' +
-        '  <div class="skill-name">' + esc(e.sk.name) +
-        '    <span class="tag tag-style">' + STYLE_NAMES[e.req] + '</span>' +
-        (e.sk.rarity >= 2 ? '<span class="tag tag-gold">금</span>' : '') +
-        '  </div>' +
-        '  <div class="skill-desc">' + esc((e.sk.desc.split(/\\n|\n/)[0] || '')) + '</div>' +
-        '</div>' +
-        '<div class="skill-nums">' +
-        '  <div class="skill-bashin">' + e.res.bashin.toFixed(2) + '<span class="unit">마신</span></div>' +
-        '  <div class="skill-sub">범위 ' + Math.max(e.res.min, 0).toFixed(2) + '~' + e.res.max.toFixed(2) +
-        (e.sk.cost ? ' · ' + e.sk.cost + 'pt당 ' + eff.toFixed(2) : '') + '</div>' +
-        '  <div class="skill-sub">발동 기대 ' + Math.round(e.res.prob * 100) + '%</div>' +
-        '</div>';
+      row.className = 'skill-row skill-row-clickable skill-cat-' + skillCat(e.sk);
+      row.dataset.skillId = e.id;
+      row.innerHTML = skillRowInner(e.sk, e.res, { rank: i + 1, styleTag: STYLE_NAMES[e.req] });
       frag.appendChild(row);
     });
     list.appendChild(frag);
@@ -214,7 +262,7 @@
     CARDS.forEach(function (card) {
       var style = card.style >= 1 && card.style <= 4 ? card.style : 2;
       var apt = cardApt(card, style);
-      var p = { card: card, style: style, uniqueKey: null, inheritKey: null, heldKeys: [] };
+      var p = { card: card, style: style, uniqueKey: null, inheritKey: null, heldSkills: [] };
 
       var uq = SKILLS[String(card.unique)];
       if (uq) {
@@ -228,7 +276,8 @@
         if (!sk) return;
         var req = window.UmaEngine.requiredStyle(sk);
         var st = req || style;
-        p.heldKeys.push(window.UmaRaceEngine.jobKey(ctx, String(sid), st, null));
+        var key = window.UmaRaceEngine.jobKey(ctx, String(sid), st, null);
+        p.heldSkills.push({ sid: String(sid), sk: sk, key: key });
         jobs.push({ skillId: String(sid), style: st });
       });
       var inh = SKILLS[String(card.unique + 800000)];
@@ -259,13 +308,27 @@
       var r = key && results[key];
       return r && r.ok ? r.bashin : 0;
     }
+    function resultOf(key) {
+      var r = key && results[key];
+      return r && r.ok ? r : { bashin: 0, min: 0, max: 0, prob: 0 };
+    }
 
     plan.forEach(function (p) {
       var uniqueBashin = bashinOf(p.uniqueKey);
+      var breakdown = [];
+      if (p.uniqueKey) {
+        var uq = SKILLS[String(p.card.unique)];
+        if (uq) breakdown.push({ sk: uq, res: resultOf(p.uniqueKey), unique: true });
+      }
       var score = uniqueBashin;
-      p.heldKeys.forEach(function (k) { score += bashinOf(k); });
+      p.heldSkills.forEach(function (hs) {
+        var r = resultOf(hs.key);
+        score += r.bashin;
+        breakdown.push({ sk: hs.sk, res: r, unique: false });
+      });
+      breakdown.sort(function (a, b) { return b.res.bashin - a.res.bashin; });
 
-      var entry = { card: p.card, style: p.style, score: score, uniqueBashin: uniqueBashin };
+      var entry = { card: p.card, style: p.style, score: score, uniqueBashin: uniqueBashin, breakdown: breakdown };
       var prev = bestByChara[p.card.chara];
       if (!prev || entry.score > prev.score) bestByChara[p.card.chara] = entry;
 
@@ -288,23 +351,145 @@
     });
     inherit.sort(function (a, b) { return b.score - a.score; });
 
-    function charRow(rank, card, style, mainVal, subText) {
-      return '<div class="char-row">' +
+    function charRow(rank, card, style, mainVal, subText, idx) {
+      var clickable = idx != null;
+      return '<div class="char-row' + (clickable ? ' char-row-clickable' : '') + '"' +
+        (clickable ? ' data-idx="' + idx + '"' : '') + '>' +
         '<div class="char-rank">' + rank + '</div>' +
         '<img class="char-icon" src="assets/icons/' + card.id + '.png" onerror="this.src=\'assets/icons/' + card.chara + '.png\'" alt="">' +
-        '<div class="char-main"><div class="char-name">' + esc(card.name) + '</div>' +
+        '<div class="char-main"><div class="char-name">' + charLabel(card) + '</div>' +
         '<div class="char-sub">' + STYLE_NAMES[style] + ' · ' + esc(subText) + '</div></div>' +
         '<div class="char-score">' + mainVal.toFixed(2) + '<span class="unit">마신</span></div>' +
         '</div>';
     }
 
-    $('runner-list').innerHTML = runner.slice(0, 5).map(function (e, i) {
-      return charRow(i + 1, e.card, e.style, e.score, '고유기 ' + e.uniqueBashin.toFixed(2) + '마신 포함 보유스킬 합산');
+    var runnerTop = runner.slice(0, 5);
+    lastRunnerDetail = runnerTop;
+    $('runner-list').innerHTML = runnerTop.map(function (e, i) {
+      return charRow(i + 1, e.card, e.style, e.score, '고유기 ' + e.uniqueBashin.toFixed(2) + '마신 포함 보유스킬 합산', i);
     }).join('');
 
     $('inherit-list').innerHTML = inherit.slice(0, 5).map(function (e, i) {
       return charRow(i + 1, e.card, e.style, e.score, e.skillName + (e.cost ? ' (' + e.cost + 'pt)' : ''));
     }).join('');
+  }
+
+  // ---------- 캐릭터 스킬 상세 모달 ----------
+  var lastRunnerDetail = [];
+
+  function openCharDetail(entry) {
+    $('char-detail-title').innerHTML = charLabel(entry.card) +
+      '<span class="char-detail-total">' + entry.score.toFixed(2) + '마신</span>';
+    var body = $('char-detail-body');
+    var rows = entry.breakdown.map(function (b) {
+      return '<div class="skill-row skill-row-clickable skill-cat-' + skillCat(b.sk) + '" data-skill-id="' + b.sk.id + '">' +
+        skillRowInner(b.sk, b.res, { uniqueTag: b.unique }) +
+        '</div>';
+    }).join('');
+    body.innerHTML = rows || '<div class="char-detail-empty">유효 마신이득 있는 스킬 없음</div>';
+    $('char-detail-overlay').classList.remove('hidden');
+  }
+
+  function closeCharDetail() {
+    $('char-detail-overlay').classList.add('hidden');
+    closeSkillSource();   // 짝지어 열린 획득 루트 창도 함께 닫기
+  }
+
+  function initCharDetailModal() {
+    $('runner-list').addEventListener('click', function (e) {
+      var row = e.target.closest('.char-row[data-idx]');
+      if (!row) return;
+      var entry = lastRunnerDetail[parseInt(row.dataset.idx, 10)];
+      if (entry) openCharDetail(entry);
+    });
+    // 캐릭터 스킬 내역에서 스킬 클릭 → 획득 루트 창을 옆에 함께 표시
+    $('char-detail-body').addEventListener('click', function (e) {
+      var row = e.target.closest('.skill-row[data-skill-id]');
+      if (!row) return;
+      openSkillSource(row.dataset.skillId, true);
+    });
+    $('char-detail-close').addEventListener('click', closeCharDetail);
+    $('char-detail-overlay').addEventListener('click', function (e) {
+      if (e.target === e.currentTarget) closeCharDetail();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeCharDetail();
+    });
+  }
+
+  // ---------- 스킬 획득 루트 모달 ----------
+  var SUPPORT_TYPE = {
+    speed: '스피드', stamina: '스태미나', power: '파워',
+    guts: '근성', wisdom: '현명', friend: '친구', group: '그룹'
+  };
+  var SUPPORT_RARITY = { 3: 'SSR', 2: 'SR', 1: 'R' };
+
+  function openSkillSource(sid, paired) {
+    var sk = SKILLS[sid];
+    if (!sk) return;
+    // paired: 캐릭터 상세 창에서 열림 → 두 창을 좌우로 나란히 배치
+    $('char-detail-overlay').classList.toggle('paired', !!paired);
+    $('skill-source-overlay').classList.toggle('paired', !!paired);
+    $('skill-source-title').innerHTML = esc(sk.name) + skillCatTag(skillCat(sk));
+
+    // 자체 보유 캐릭터 (캐릭터+의상 단위)
+    var byOutfit = CHAR_ROUTE[sid] || {};
+    var charCards = Object.keys(byOutfit).map(function (k) { return byOutfit[k]; });
+    charCards.sort(function (a, b) {
+      return (b.rarity || 0) - (a.rarity || 0) || a.chara - b.chara;
+    });
+    var charHtml = charCards.map(function (card) {
+      return '<div class="source-char">' +
+        '<img class="source-char-icon" src="assets/icons/' + card.id + '.png" ' +
+        'onerror="this.src=\'assets/icons/' + card.chara + '.png\'" alt="">' +
+        '<span class="source-char-name">' + charLabel(card) + '</span></div>';
+    }).join('');
+
+    // 서포트 카드 힌트
+    var supIds = SOURCES.hints[sid] || [];
+    var supHtml = supIds.map(function (cid) {
+      var m = SOURCES.supports[String(cid)];
+      if (!m) return '';
+      return '<div class="source-support">' +
+        '<span class="source-rarity rarity-' + m.rarity + '">' + (SUPPORT_RARITY[m.rarity] || '') + '</span>' +
+        '<span class="tag tag-type tag-type-' + m.type + '">' + (SUPPORT_TYPE[m.type] || '') + '</span>' +
+        '<span class="source-support-name">' + esc(m.name) + '</span></div>';
+    }).join('');
+
+    var body =
+      '<div class="source-section"><div class="source-head">캐릭터 자체 보유 ' +
+      '<span class="source-count">' + charCards.length + '</span></div>' +
+      (charHtml ? '<div class="source-char-grid">' + charHtml + '</div>'
+                : '<div class="char-detail-empty">자체 보유 캐릭터 없음 (공용 스킬)</div>') + '</div>' +
+      '<div class="source-section"><div class="source-head">서포트 카드 힌트 ' +
+      '<span class="source-count">' + supIds.length + '</span></div>' +
+      (supHtml ? '<div class="source-support-list">' + supHtml + '</div>'
+               : '<div class="char-detail-empty">힌트 제공 서포트 카드 없음</div>') + '</div>';
+
+    $('skill-source-body').innerHTML = body;
+    $('skill-source-overlay').classList.remove('hidden');
+  }
+
+  function closeSkillSource() {
+    var ov = $('skill-source-overlay');
+    ov.classList.add('hidden');
+    ov.classList.remove('paired');
+    $('char-detail-overlay').classList.remove('paired');
+  }
+
+  function initSkillSourceModal() {
+    $('skill-list').addEventListener('click', function (e) {
+      var row = e.target.closest('.skill-row[data-skill-id]');
+      if (!row) return;
+      openSkillSource(row.dataset.skillId, false);
+    });
+    $('skill-source-close').addEventListener('click', closeSkillSource);
+    $('skill-source-overlay').addEventListener('click', function (e) {
+      if (e.target === e.currentTarget) closeSkillSource();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeSkillSource();
+    });
   }
 
   // ---------- 공통 ----------
@@ -325,12 +510,19 @@
     lastEntries = [];
     $('runner-list').innerHTML = '<div class="char-row">대기 중…</div>';
     $('inherit-list').innerHTML = '<div class="char-row">대기 중…</div>';
-    // 스킬 리스트 먼저, 완료 후 캐릭터 추천 (워커 경합 방지)
-    startSkillEval().then(function (done) {
-      if (done) return startCharEval();
+    // 사전계산 데이터를 먼저 확보(히트 시 즉시 표시), 그다음 스킬→캐릭터 순 평가
+    var myGen = generation;
+    var pc = window.UmaPrecomp ? window.UmaPrecomp.load(state.courseId) : Promise.resolve();
+    pc.then(function () {
+      if (myGen !== generation) return;   // 로딩 중 코스 변경됨
+      return startSkillEval().then(function (done) {
+        if (done) return startCharEval();
+      });
     });
   }
 
   initSelectors();
+  initCharDetailModal();
+  initSkillSourceModal();
   update();
 })();

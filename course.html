@@ -10,9 +10,11 @@
 <script src="js/course/data_courses.js" defer></script>
 <script src="js/course/data_skills.js" defer></script>
 <script src="js/course/data_cards.js" defer></script>
+<script src="js/course/data_skill_sources.js" defer></script>
 <script src="js/course/data_params.js" defer></script>
 <script src="js/course/data_umasim_patch.js" defer></script>
 <script src="js/course/engine.js" defer></script>
+<script src="js/course/precomp.js" defer></script>
 <script src="js/course/race_engine.js" defer></script>
 <script src="js/course/viz.js" defer></script>
 <script src="js/course/app.js" defer></script>
@@ -42,13 +44,10 @@
         <label>날씨
           <select id="sel-weather"></select>
         </label>
-        <label>마장 상태
+        <label>경기장 상태
           <select id="sel-ground"></select>
         </label>
       </div>
-      <p class="note">마신이득은 uma-skill-tools(UmaLator) 엔진의 페어 시뮬레이션 —
-      같은 시드로 스킬 없음/있음 두 번 주행 후 같은 시각 위치차를 마신으로 환산 — 의
-      표본 평균입니다(발동 위치·전개 난수 반영). <b>참고값</b>이며, 발동 기대율은 별도 표기됩니다.</p>
     </section>
 
     <!-- 우측 상단: 코스 다이어그램 -->
@@ -83,6 +82,26 @@
       <div id="inherit-list" class="char-list"></div>
     </section>
 
+  </div>
+
+  <div id="char-detail-overlay" class="char-detail-overlay hidden" role="dialog" aria-modal="true" aria-label="캐릭터 스킬 마신이득 내역">
+    <div class="char-detail-modal">
+      <div class="char-detail-header">
+        <div id="char-detail-title" class="char-detail-title"></div>
+        <button type="button" id="char-detail-close" class="char-detail-close">닫기</button>
+      </div>
+      <div id="char-detail-body" class="char-detail-body"></div>
+    </div>
+  </div>
+
+  <div id="skill-source-overlay" class="char-detail-overlay hidden" role="dialog" aria-modal="true" aria-label="스킬 획득 루트">
+    <div class="char-detail-modal">
+      <div class="char-detail-header">
+        <div id="skill-source-title" class="char-detail-title"></div>
+        <button type="button" id="skill-source-close" class="char-detail-close">닫기</button>
+      </div>
+      <div id="skill-source-body" class="char-detail-body"></div>
+    </div>
   </div>
 </div>
 </body>
