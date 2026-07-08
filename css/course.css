@@ -51,8 +51,14 @@ body {
   display: flex;
   flex-direction: column;
 }
-.panel-skills { grid-area: skills; }
-.panel-chars { grid-area: chars; }
+.panel-skills {
+  grid-area: skills;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+}
+.panel-skills .skill-list { flex: 1 1 auto; min-height: 0; }
+.panel-chars { grid-area: chars; align-self: stretch; }
 
 @media (max-width: 980px) {
   .layout { grid-template-columns: 1fr; grid-template-areas: "settings" "course" "skills" "chars"; }
