@@ -201,6 +201,10 @@ body {
   font-weight: bold;
 }
 
+.donate-link-primary:hover {
+  background: #2e7d32;
+}
+
 /* ---- calendar panel ---- */
 .panel-header {
   display: flex;
@@ -466,7 +470,14 @@ body {
   box-sizing: border-box;
   text-align: center;
   text-decoration: none;
-  color: #222;
+  background: #388e3c;
+  color: #fff;
+  border-color: #2e7d32;
+  font-weight: bold;
+}
+
+.action-button.nav-button:hover {
+  background: #2e7d32;
 }
 
 .action-bar {
