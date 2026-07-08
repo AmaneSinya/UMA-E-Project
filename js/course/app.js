@@ -5,7 +5,8 @@
   var $ = function (id) { return document.getElementById(id); };
 
   var STYLE_NAMES = { 0: '공용', 1: '도주', 2: '선행', 3: '선입', 4: '추입' };
-  var SEASONS = { 1: '봄', 2: '여름', 3: '가을', 4: '겨울', 5: '초봄' };
+  // 초봄(5)은 게임 데이터상 존재하지만 모든 스킬이 봄(1)과 동일 판정(season==1@season==5)이라 제외
+  var SEASONS = { 1: '봄', 2: '여름', 3: '가을', 4: '겨울' };
   var WEATHERS = { 1: '맑음', 2: '흐림', 3: '비', 4: '눈' };
   var GROUND_CONDS = { 1: '양호', 2: '다습', 3: '포화', 4: '불량' };
   var GROUND_NAMES = { 1: '잔디', 2: '더트' };
