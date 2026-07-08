@@ -22,8 +22,6 @@ body {
   flex: none;
 }
 .site-header h1 { font-size: 18px; margin: 0; }
-.nav-link { color: #555; text-decoration: none; font-size: 13px; }
-.nav-link:hover { text-decoration: underline; color: #222; }
 
 .app {
   flex: 1;
@@ -461,6 +459,14 @@ body {
   color: #fff;
   border-color: #2e7d32;
   font-weight: bold;
+}
+
+.action-button.nav-button {
+  display: block;
+  box-sizing: border-box;
+  text-align: center;
+  text-decoration: none;
+  color: #222;
 }
 
 .action-bar {
