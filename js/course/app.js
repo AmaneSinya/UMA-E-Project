@@ -362,7 +362,7 @@
       return '<div class="char-row' + (clickable ? ' char-row-clickable' : '') + '"' +
         (clickable ? ' data-idx="' + idx + '"' : '') + '>' +
         '<div class="char-rank">' + rank + '</div>' +
-        '<img class="char-icon" src="../assets/icons/' + card.id + '.png" onerror="this.src=\'../assets/icons/' + card.chara + '.png\'" alt="">' +
+        '<img class="char-icon" loading="lazy" decoding="async" src="../assets/icons/' + card.id + '.webp" onerror="this.src=\'../assets/icons/' + card.chara + '.webp\'" alt="">' +
         '<div class="char-main"><div class="char-name">' + charLabel(card) + '</div>' +
         '<div class="char-sub">' + STYLE_NAMES[style] + ' · ' + esc(subText) + '</div></div>' +
         '<div class="char-score">' + mainVal.toFixed(2) + '<span class="unit">마신</span></div>' +
@@ -446,8 +446,8 @@
     });
     var charHtml = charCards.map(function (card) {
       return '<div class="source-char">' +
-        '<img class="source-char-icon" src="../assets/icons/' + card.id + '.png" ' +
-        'onerror="this.src=\'../assets/icons/' + card.chara + '.png\'" alt="">' +
+        '<img class="source-char-icon" loading="lazy" decoding="async" src="../assets/icons/' + card.id + '.webp" ' +
+        'onerror="this.src=\'../assets/icons/' + card.chara + '.webp\'" alt="">' +
         '<span class="source-char-name">' + charLabel(card) + '</span></div>';
     }).join('');
 

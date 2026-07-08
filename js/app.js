@@ -61,10 +61,11 @@
     state.characters
       .filter((c) => !query || c.name.toLowerCase().includes(query))
       .forEach((c) => {
-        const tile = document.createElement("div");
+        const tile = document.createElement("button");
+        tile.type = "button";
         tile.className = "gallery-tile" + (c.char_id === state.selectedCharId ? " current" : "");
         const img = document.createElement("img");
-        img.src = `../assets/icons/${c.char_id}.png`;
+        img.src = `../assets/icons/${c.char_id}.webp`;
         img.loading = "lazy";
         img.decoding = "async";
         img.alt = c.name;
@@ -98,7 +99,7 @@
   function renderCharacterPanel() {
     const character = S.getCharacter(state, state.selectedCharId);
     if (!character) return;
-    el.charaIcon.src = `../assets/icons/${character.char_id}.png`;
+    el.charaIcon.src = `../assets/icons/${character.char_id}.webp`;
     el.charaName.textContent = character.name;
 
     el.terrainRow.innerHTML = "";
@@ -128,7 +129,7 @@
   function raceThumbSrc(raceName) {
     const race = S.raceByName(state, raceName);
     if (!race) return null;
-    return `../assets/race_thumb/thum_race_rt_000_${race.race_id}_00.png`;
+    return `../assets/race_thumb/thum_race_rt_000_${race.race_id}_00.webp`;
   }
 
   // Returns an <img> for the thumbnail, or a text fallback div when there is
@@ -145,6 +146,8 @@
     const img = document.createElement("img");
     if (imgClass) img.className = imgClass;
     img.src = src;
+    img.loading = "lazy";
+    img.decoding = "async";
     img.alt = altText;
     img.addEventListener("error", () => img.replaceWith(makeFallback()));
     return img;
@@ -162,7 +165,8 @@
     const planned = S.plannedRaceNames(state);
 
     if (current) {
-      const clearTile = document.createElement("div");
+      const clearTile = document.createElement("button");
+      clearTile.type = "button";
       clearTile.className = "race-picker-tile clear-tile";
       clearTile.textContent = "✕ 비우기";
       clearTile.addEventListener("click", () => {
@@ -175,7 +179,8 @@
 
     const options = (slotToRaces.get(slot.key) || []).slice().sort();
     options.forEach((name) => {
-      const tile = document.createElement("div");
+      const tile = document.createElement("button");
+      tile.type = "button";
       tile.className = "race-picker-tile" + (current && current.raceName === name ? " current" : "");
 
       tile.appendChild(thumbOrFallback(raceThumbSrc(name), name, "", "race-picker-tile-fallback"));
@@ -202,7 +207,11 @@
   // view, where a separate row label already identifies month/half).
   function buildSlotElement(slot, labelText) {
     const entry = state.calendar[slot.key];
-    const div = document.createElement("div");
+    // Locked (goal) slots are not interactive, so they stay as plain divs;
+    // clickable slots become buttons for keyboard access.
+    const isLocked = !!(entry && entry.locked);
+    const div = document.createElement(isLocked ? "div" : "button");
+    if (!isLocked) div.type = "button";
     div.className = "calendar-slot";
     if (slot.isSummer) div.className += " summer";
     if (entry) div.className += entry.locked ? " locked filled" : " filled";

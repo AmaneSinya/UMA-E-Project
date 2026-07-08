@@ -3,3 +3,4 @@ Resource/
 .claude/scheduled_tasks.lock
 node_modules/
 **/__pycache__/
+tools/bundle_paths_full.txt

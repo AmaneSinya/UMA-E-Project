@@ -494,6 +494,15 @@ body {
   cursor: not-allowed;
 }
 
+/* 타일류 버튼(키보드 접근성용 button 요소)의 UA 기본 스타일 리셋 */
+button.gallery-tile,
+button.race-picker-tile,
+button.calendar-slot {
+  appearance: none;
+  font-family: inherit;
+  color: inherit;
+}
+
 /* ---- character gallery modal ---- */
 .gallery-overlay {
   position: fixed;
@@ -610,6 +619,7 @@ body {
 
 .race-picker-tile {
   position: relative;
+  padding: 0;
   aspect-ratio: 512 / 256;
   border: 2px solid transparent;
   border-radius: 6px;
