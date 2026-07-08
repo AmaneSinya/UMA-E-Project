@@ -14,15 +14,6 @@ body {
   flex-direction: column;
 }
 
-.site-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 8px 16px 0;
-  flex: none;
-}
-.site-header h1 { font-size: 18px; margin: 0; }
-
 .app {
   flex: 1;
   min-height: 0;
@@ -40,6 +31,16 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.column-stack .panel-character {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.column-stack .panel-donate,
+.column-stack .panel-nav {
+  flex: none;
 }
 
 .calendar-factors-row {
@@ -463,21 +464,6 @@ body {
   color: #fff;
   border-color: #2e7d32;
   font-weight: bold;
-}
-
-.action-button.nav-button {
-  display: block;
-  box-sizing: border-box;
-  text-align: center;
-  text-decoration: none;
-  background: #388e3c;
-  color: #fff;
-  border-color: #2e7d32;
-  font-weight: bold;
-}
-
-.action-button.nav-button:hover {
-  background: #2e7d32;
 }
 
 .action-bar {

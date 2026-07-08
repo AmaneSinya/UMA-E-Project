@@ -22,7 +22,7 @@ window.UmaViz = (function () {
 
   function render(container, ctx) {
     container.innerHTML = '';
-    var W = 1000, H = 320;
+    var W = 1000, H = 278;
     var padL = 16, padR = 16;
     var plotW = W - padL - padR;
     var dist = ctx.dist;

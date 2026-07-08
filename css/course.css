@@ -20,12 +20,6 @@ body {
 
 .page { max-width: none; margin: 0; padding: 16px 24px; }
 
-.site-header {
-  display: flex; align-items: baseline; justify-content: space-between;
-  padding: 4px 6px 12px;
-}
-.site-header h1 { font-size: 22px; margin: 0; }
-
 .layout {
   display: grid;
   grid-template-columns: minmax(480px, 1fr) minmax(480px, 1fr);
@@ -42,7 +36,21 @@ body {
   flex-direction: column;
   gap: 14px;
 }
-.panel-course { grid-area: course; }
+.settings-col .panel-settings {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.settings-col .panel-settings .settings-grid {
+  flex: 1;
+  align-content: space-evenly;
+}
+.panel-course {
+  grid-area: course;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+}
 .panel-skills { grid-area: skills; }
 .panel-chars { grid-area: chars; }
 
@@ -98,7 +106,8 @@ body {
 .note { font-size: 12px; color: var(--sub); line-height: 1.5; margin: 12px 0 0; }
 
 /* 코스 다이어그램 */
-.course-canvas { width: 100%; }
+.course-canvas { width: 100%; flex: 1; display: flex; align-items: center; }
+.course-canvas .course-svg { flex: 1; min-width: 0; }
 .course-svg { width: 100%; height: auto; display: block; }
 .band-label { font-size: 13px; fill: #4a4038; font-weight: 600; }
 .marker-label { font-size: 11px; fill: #fff; font-weight: 700; }
