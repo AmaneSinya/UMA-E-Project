@@ -30,7 +30,7 @@ body {
   grid-row: 1;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .column-stack .panel-character {
@@ -41,6 +41,16 @@ body {
 .column-stack .panel-donate,
 .column-stack .panel-nav {
   flex: none;
+}
+
+.panel-donate h2,
+.panel-nav h2 {
+  margin-bottom: 8px;
+}
+
+.panel-donate .donate-link,
+.panel-nav .donate-link {
+  padding: 8px;
 }
 
 .calendar-factors-row {
