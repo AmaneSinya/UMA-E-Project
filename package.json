@@ -1,0 +1,24 @@
+{
+  "name": "claude_uma",
+  "version": "1.0.0",
+  "description": "우마무스메 육성 시 \"어떤 레이스에 출전시켜야 원하는 인자(칭호/스킬)를 모두 얻으면서도, 연전으로 인한 컨디션 저하를 최소화할 수 있을까?\" 를 대신 계산해주는 레이스 로테이션 자동 설계 웹 도구입니다.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AmaneSinya/UMA-E-Auto-Scheduler.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/AmaneSinya/UMA-E-Auto-Scheduler/issues"
+  },
+  "homepage": "https://github.com/AmaneSinya/UMA-E-Auto-Scheduler#readme",
+  "devDependencies": {
+    "esbuild": "^0.28.1"
+  }
+}

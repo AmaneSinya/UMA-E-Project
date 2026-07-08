@@ -1,0 +1,121 @@
+:root {
+  --bg: #f4f1ea;
+  --panel: #ffffff;
+  --ink: #3a3330;
+  --sub: #8a817a;
+  --accent: #7a5ec7;
+  --accent-soft: #ede7fb;
+  --line: #e5ded4;
+  --gold: #c99a2e;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.page { max-width: 1500px; margin: 0 auto; padding: 16px; }
+
+.site-header {
+  display: flex; align-items: baseline; justify-content: space-between;
+  padding: 4px 6px 12px;
+}
+.site-header h1 { font-size: 22px; margin: 0; }
+.nav-link { color: var(--accent); text-decoration: none; font-size: 14px; }
+.nav-link:hover { text-decoration: underline; }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(360px, 480px) 1fr;
+  grid-template-areas:
+    "settings course"
+    "skills chars";
+  gap: 14px;
+  align-items: start;
+}
+.panel-settings { grid-area: settings; }
+.panel-course { grid-area: course; }
+.panel-skills { grid-area: skills; }
+.panel-chars { grid-area: chars; }
+
+@media (max-width: 980px) {
+  .layout { grid-template-columns: 1fr; grid-template-areas: "settings" "course" "skills" "chars"; }
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: 0 1px 3px rgba(60, 45, 30, 0.06);
+}
+.panel h2 { font-size: 16px; margin: 0 0 12px; }
+.panel h3 { font-size: 14px; margin: 14px 0 8px; }
+.hint { font-size: 12px; color: var(--sub); font-weight: normal; margin-left: 6px; }
+.count { font-size: 12px; color: var(--sub); font-weight: normal; }
+
+/* 설정 */
+.settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.settings-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--sub); }
+.settings-grid label:first-child { grid-column: 1 / -1; }
+.settings-grid select {
+  font-size: 14px; padding: 7px 8px; border: 1px solid var(--line);
+  border-radius: 8px; background: #fff; color: var(--ink);
+}
+.note { font-size: 12px; color: var(--sub); line-height: 1.5; margin: 12px 0 0; }
+
+/* 코스 다이어그램 */
+.course-canvas { width: 100%; }
+.course-svg { width: 100%; height: auto; display: block; }
+.band-label { font-size: 13px; fill: #4a4038; font-weight: 600; }
+.marker-label { font-size: 11px; fill: #fff; font-weight: 700; }
+.axis-label { font-size: 11px; fill: var(--sub); }
+.start-goal { font-size: 13px; font-weight: 700; }
+.start-goal.start { fill: #e765ad; }
+.start-goal.goal { fill: #5a8de0; }
+
+/* 탭 */
+.tab-row { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+.tab-row button {
+  border: 1px solid var(--line); background: #faf8f4; color: var(--sub);
+  padding: 5px 14px; border-radius: 999px; font-size: 13px; cursor: pointer;
+}
+.tab-row button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* 스킬 리스트 */
+.skill-list { max-height: 640px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.skill-row {
+  display: flex; align-items: center; gap: 10px;
+  border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px;
+  background: #fffdf8;
+}
+.skill-row.rarity-2 { background: #fdf6e3; border-color: #ecd9a0; }
+.skill-rank { width: 26px; text-align: center; font-weight: 700; color: var(--sub); font-size: 13px; flex: none; }
+.skill-main { flex: 1; min-width: 0; }
+.skill-name { font-size: 14px; font-weight: 600; }
+.skill-desc { font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skill-nums { text-align: right; flex: none; }
+.skill-bashin { font-size: 16px; font-weight: 700; color: var(--accent); }
+.skill-sub { font-size: 11px; color: var(--sub); }
+.unit { font-size: 11px; font-weight: 400; margin-left: 2px; color: var(--sub); }
+
+.tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: 1px; }
+.tag-style { background: var(--accent-soft); color: var(--accent); }
+.tag-gold { background: #f7e3ae; color: #8a6410; }
+
+/* 캐릭터 리스트 */
+.char-list { display: flex; flex-direction: column; gap: 6px; }
+.char-row {
+  display: flex; align-items: center; gap: 10px;
+  border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; background: #fffdf8;
+}
+.char-rank { width: 22px; text-align: center; font-weight: 700; color: var(--sub); font-size: 13px; flex: none; }
+.char-icon { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex: none; background: #eee; }
+.char-main { flex: 1; min-width: 0; }
+.char-name { font-size: 14px; font-weight: 600; }
+.char-sub { font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.char-score { font-size: 16px; font-weight: 700; color: var(--accent); flex: none; }

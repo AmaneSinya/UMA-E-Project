@@ -6,6 +6,20 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8534"],
       "port": 8534
+    },
+    {
+      "name": "uma-course-preview",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8541"],
+      "port": 8541,
+      "autoPort": false
+    },
+    {
+      "name": "uma-rotation-app-2",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8560"],
+      "port": 8560,
+      "autoPort": false
     }
   ]
 }
