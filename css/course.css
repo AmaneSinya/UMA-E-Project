@@ -85,6 +85,8 @@ body {
   padding: 5px 14px; border-radius: 999px; font-size: 13px; cursor: pointer;
 }
 .tab-row button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tab-toggle-unique { margin-left: auto; }
+.tab-toggle-unique.active { background: #cf9a1e; border-color: #cf9a1e; color: #fff; }
 
 /* 스킬 리스트 */
 .skill-list { max-height: 640px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }

@@ -65,9 +65,10 @@ function isCondSensitive(sk) {
     /season|weather/.test(b.cond || '') || /season|weather/.test(b.pre || ''));
 }
 
-const NORMAL_IDS = Object.keys(SKILLS).filter((id) => SKILLS[id].kind === 'normal');
+// 추천 스킬 리스트 대상: 일반 스킬 + 고유기 (앱의 startSkillEval 필터와 동일)
+const LIST_IDS = Object.keys(SKILLS).filter((id) => SKILLS[id].kind === 'normal' || SKILLS[id].kind === 'unique');
 const SENSITIVE = {};
-NORMAL_IDS.forEach((id) => { if (isCondSensitive(SKILLS[id])) SENSITIVE[id] = 1; });
+LIST_IDS.forEach((id) => { if (isCondSensitive(SKILLS[id])) SENSITIVE[id] = 1; });
 
 // app.js:cardApt — 코스 dist/surface 기준 카드 적성
 function distType(dist) { return dist <= 1400 ? 1 : dist <= 1800 ? 2 : dist <= 2400 ? 3 : 4; }
@@ -81,8 +82,10 @@ function cardApt(card, style, dist, surface) {
 }
 
 // ---------- 결과 압축 ----------
+// 0 = "평가는 했지만 발동 안 함(no-trigger 등)" 확정 결과. undefined 와 구분해야
+// 런타임(precomp.js)이 "미계산"과 "계산했지만 결과 없음"을 구별해 라이브 폴백을 안 탄다.
 function packRes(r) {
-  if (!r || !r.ok) return null;
+  if (!r || !r.ok) return 0;
   // 4자리 반올림으로 저장 크기 축소 (표시 정밀도 충분)
   const n = (x) => Math.round((x || 0) * 1e4) / 1e4;
   return [n(r.bashin), n(r.min), n(r.max), n(r.prob)];
@@ -93,15 +96,15 @@ const GROUNDS = [1, 2, 3, 4];
 const SEASONS = [1, 2, 3, 4, 5];
 const WEATHERS = [1, 2, 3, 4];
 
-function precomputeCourse(courseId) {
+function precomputeCourse(courseId, existing) {
   const raw = COURSE_DATA.courses[courseId];
   const patch = PATCH.courses[String(courseId)] || null;
   const courseObj = Adapter.getCourseObj(UST, courseId, raw, patch);
   const dist = courseObj.distance, surface = courseObj.surface;
 
-  // 각 normal 스킬이 평가될 각질 목록 (app.styleForSkill 커버)
+  // 각 스킬이 평가될 각질 목록 (app.styleForSkill 커버)
   const skillStyles = {};
-  NORMAL_IDS.forEach((id) => {
+  LIST_IDS.forEach((id) => {
     const req = requiredStyle(SKILLS[id]);
     skillStyles[id] = req ? [req] : [1, 2, 3, 4];
   });
@@ -110,25 +113,29 @@ function precomputeCourse(courseId) {
     Adapter.evalSkill(UST, courseObj, cond, { skillId: id, style, apt: apt || null });
 
   // primary[ground][style][skillId] = packed
-  const primary = {};
+  const primary = (existing && existing.primary) || {};
   // over[ground][style][season][weather][skillId] = packed (민감 스킬만)
-  const over = {};
+  const over = (existing && existing.over) || {};
   // char[ground][cardId] = { u:packed(고유), i:packed(계승) } — 카드 각질/적성 기준
-  const chr = {};
+  const chr = (existing && existing.chr) || {};
 
   for (const g of GROUNDS) {
     const base = { season: 1, weather: 1, groundCond: g };
-    const pg = primary[g] = {};
-    // ---- 스킬 리스트 (apt=SAA) ----
-    for (const id of NORMAL_IDS) {
+    const pg = primary[g] || (primary[g] = {});
+    // ---- 스킬 리스트 (apt=SAA). 이미 있는 skillId 는 건너뜀 (append 모드) ----
+    const newIds = {}; // 이번에 새로 채운 id (append 모드에서 over 계산 범위 축소용)
+    for (const id of LIST_IDS) {
       for (const style of skillStyles[id]) {
+        if (pg[style] && pg[style].hasOwnProperty(id)) continue;
+        newIds[id] = true;
         const r = packRes(evalSk(id, style, base, null));
-        if (r) (pg[style] || (pg[style] = {}))[id] = r;
+        (pg[style] || (pg[style] = {}))[id] = r;
       }
     }
-    // ---- 계절/날씨 오버라이드 (민감 스킬만, base 와 다를 때만 저장) ----
-    const og = {};
+    // ---- 계절/날씨 오버라이드 (민감 스킬만, base 와 다를 때만 저장). 신규 id 만 처리 ----
+    const og = over[g] || {};
     for (const id of Object.keys(SENSITIVE)) {
+      if (!newIds[id]) continue;
       for (const style of skillStyles[id]) {
         const baseR = JSON.stringify(packRes(evalSk(id, style, base, null)));
         for (const season of SEASONS) {
@@ -144,17 +151,19 @@ function precomputeCourse(courseId) {
     }
     if (Object.keys(og).length) over[g] = og;
 
-    // ---- 캐릭터 추천 (고유기/계승, 카드 각질+적성 기준) ----
-    const cg = chr[g] = {};
-    for (const card of CARDS) {
-      const style = card.style >= 1 && card.style <= 4 ? card.style : 2;
-      const apt = cardApt(card, style, dist, surface);
-      const entry = {};
-      const uq = SKILLS[String(card.unique)];
-      if (uq) { const r = packRes(evalSk(String(card.unique), style, base, apt)); if (r) entry.u = r; }
-      const inhId = String(card.unique + 800000);
-      if (SKILLS[inhId]) { const r = packRes(evalSk(inhId, style, base, apt)); if (r) entry.i = r; }
-      if (entry.u || entry.i) cg[card.id] = entry;
+    // ---- 캐릭터 추천 (고유기/계승, 카드 각질+적성 기준). 이미 있으면 재사용 ----
+    if (!chr[g]) {
+      const cg = chr[g] = {};
+      for (const card of CARDS) {
+        const style = card.style >= 1 && card.style <= 4 ? card.style : 2;
+        const apt = cardApt(card, style, dist, surface);
+        const entry = {};
+        const uq = SKILLS[String(card.unique)];
+        if (uq) entry.u = packRes(evalSk(String(card.unique), style, base, apt));
+        const inhId = String(card.unique + 800000);
+        if (SKILLS[inhId]) entry.i = packRes(evalSk(inhId, style, base, apt));
+        if (uq || SKILLS[inhId]) cg[card.id] = entry;
+      }
     }
   }
 
@@ -169,8 +178,21 @@ function courseIds() {
   });
 }
 
+// 기존 코스 파일 로드 (append 모드용) — window.__UMA_PRECOMP_RECV(data) 형태를 그대로 실행해 인자 회수
+function loadExisting(courseId) {
+  const file = path.join(OUT_DIR, courseId + '.js');
+  if (!fs.existsSync(file)) return null;
+  let captured = null;
+  const win = { __UMA_PRECOMP_RECV: (d) => { captured = d; } };
+  const c = { window: win, self: win, console }; c.globalThis = c;
+  vm.createContext(c);
+  vm.runInContext(fs.readFileSync(file, 'utf8'), c, { filename: file });
+  return captured;
+}
+
 function main() {
   const args = process.argv.slice(2);
+  const append = args.includes('--append');
   let ids = courseIds();
   const ci = args.indexOf('--course');
   if (ci >= 0) ids = [args[ci + 1]];
@@ -183,12 +205,13 @@ function main() {
   if (li >= 0) ids = ids.slice(0, Number(args[li + 1]));
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  console.log(`courses: ${ids.length}  normal skills: ${NORMAL_IDS.length}  sensitive: ${Object.keys(SENSITIVE).length}  cards: ${CARDS.length}`);
+  console.log(`courses: ${ids.length}  list skills: ${LIST_IDS.length}  sensitive: ${Object.keys(SENSITIVE).length}  cards: ${CARDS.length}  append: ${append}`);
 
   let done = 0;
   for (const id of ids) {
     const t0 = Date.now();
-    const data = precomputeCourse(id);
+    const existing = append ? loadExisting(id) : null;
+    const data = precomputeCourse(id, existing);
     const js = 'window.__UMA_PRECOMP_RECV&&window.__UMA_PRECOMP_RECV(' + JSON.stringify(data) + ');\n';
     const file = path.join(OUT_DIR, id + '.js');
     fs.writeFileSync(file, js);

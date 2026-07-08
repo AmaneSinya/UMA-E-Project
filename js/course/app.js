@@ -17,7 +17,8 @@
     weather: 1,
     groundCond: 1,
     styleFilter: 0,        // 0 전체
-    sortMode: 'bashin'     // bashin | perPt
+    sortMode: 'bashin',    // bashin | perPt
+    showUnique: true       // 추천 스킬 목록에 고유기 포함 여부
   };
 
   var DATA = window.UMA_COURSE_DATA;
@@ -117,6 +118,11 @@
         renderSkillList();   // 재계산 없이 정렬만
       });
     });
+    $('toggle-unique').addEventListener('click', function () {
+      state.showUnique = !state.showUnique;
+      $('toggle-unique').classList.toggle('active', state.showUnique);
+      renderSkillList();   // 재계산 없이 필터만
+    });
   }
 
   // ---------- 스킬 등급 색상 (일반/강화/진화/패시브) ----------
@@ -176,11 +182,11 @@
 
     Object.keys(SKILLS).forEach(function (sid) {
       var sk = SKILLS[sid];
-      if (sk.kind !== 'normal') return;
+      if (sk.kind !== 'normal' && sk.kind !== 'unique') return;
       var style = styleForSkill(sk);
       if (style === null) return;
       var key = window.UmaRaceEngine.jobKey(ctx, sid, style, null);
-      meta[key] = { id: sid, sk: sk, req: window.UmaEngine.requiredStyle(sk) };
+      meta[key] = { id: sid, sk: sk, req: window.UmaEngine.requiredStyle(sk), unique: sk.kind === 'unique' };
       jobs.push({ skillId: sid, style: style });
     });
 
@@ -216,7 +222,7 @@
       var r = resultMap[key];
       if (!m || !r || !r.ok || r.bashin <= 0.005) return;
       out.push({
-        id: m.id, sk: m.sk, req: m.req,
+        id: m.id, sk: m.sk, req: m.req, unique: m.unique,
         res: {
           bashin: r.bashin, min: r.min || 0, max: r.max || 0, prob: r.prob,
           perPt: m.sk.cost > 0 ? r.bashin / m.sk.cost * 100 : 0
@@ -228,7 +234,7 @@
 
   function renderSkillList() {
     var list = $('skill-list');
-    var entries = lastEntries.slice();
+    var entries = state.showUnique ? lastEntries.slice() : lastEntries.filter(function (e) { return !e.unique; });
     var key = state.sortMode === 'perPt' ? 'perPt' : 'bashin';
     entries.sort(function (a, b) { return b.res[key] - a.res[key]; });
 
@@ -238,7 +244,7 @@
       var row = document.createElement('div');
       row.className = 'skill-row skill-row-clickable skill-cat-' + skillCat(e.sk);
       row.dataset.skillId = e.id;
-      row.innerHTML = skillRowInner(e.sk, e.res, { rank: i + 1, styleTag: STYLE_NAMES[e.req] });
+      row.innerHTML = skillRowInner(e.sk, e.res, { rank: i + 1, styleTag: STYLE_NAMES[e.req], uniqueTag: e.unique });
       frag.appendChild(row);
     });
     list.appendChild(frag);

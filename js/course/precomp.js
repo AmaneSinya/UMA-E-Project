@@ -35,8 +35,8 @@ window.UmaPrecomp = (function () {
       Object.keys(data.chr || {}).forEach(function (g) {
         var e = data.chr[g][card.id];
         if (!e) return;
-        if (e.u) (idx[uId] || (idx[uId] = {}))[g] = e.u;
-        if (e.i) (idx[iId] || (idx[iId] = {}))[g] = e.i;
+        if (e.hasOwnProperty('u')) (idx[uId] || (idx[uId] = {}))[g] = e.u;
+        if (e.hasOwnProperty('i')) (idx[iId] || (idx[iId] = {}))[g] = e.i;
       });
     });
     data._skillCharIdx = idx;
@@ -73,8 +73,13 @@ window.UmaPrecomp = (function () {
 
   function has(courseId) { return !!store[String(courseId)]; }
 
+  // a === undefined/null: 미계산(라이브 폴백 필요). a === 0: 계산했지만 발동 안 함(no-trigger).
+  // a === [bashin,min,max,prob]: 정상 결과. 0 이 falsy 라 truthy 체크로는 구분 안 되므로
+  // 호출부는 항상 hasOwnProperty 로 존재 여부를 먼저 확인한다.
   function unpack(a) {
-    return a ? { ok: true, bashin: a[0], min: a[1], max: a[2], prob: a[3] } : null;
+    if (a === undefined || a === null) return null;
+    if (a === 0) return { ok: false, bashin: 0, min: 0, max: 0, prob: 0 };
+    return { ok: true, bashin: a[0], min: a[1], max: a[2], prob: a[3] };
   }
 
   // race_engine.evalBatch 용 통합 조회. apt 유무로 분기.
@@ -85,15 +90,17 @@ window.UmaPrecomp = (function () {
 
     if (apt) {  // 캐릭터 고유/계승
       var m = d._skillCharIdx[skillId];
-      return m ? unpack(m[g]) : null;
+      if (!m || !m.hasOwnProperty(g)) return null;
+      return unpack(m[g]);
     }
     // 스킬 리스트: 계절/날씨 오버라이드 우선, 없으면 primary
-    var o = d.over && d.over[g] && d.over[g][style] &&
-      d.over[g][style][ctx.season] && d.over[g][style][ctx.season][ctx.weather] &&
-      d.over[g][style][ctx.season][ctx.weather][skillId];
-    if (o) return unpack(o);
-    var p = d.primary && d.primary[g] && d.primary[g][style] && d.primary[g][style][skillId];
-    return unpack(p || null);
+    var oStyle = d.over && d.over[g] && d.over[g][style];
+    var oSeason = oStyle && oStyle[ctx.season];
+    var oWeather = oSeason && oSeason[ctx.weather];
+    if (oWeather && oWeather.hasOwnProperty(skillId)) return unpack(oWeather[skillId]);
+    var pStyle = d.primary && d.primary[g] && d.primary[g][style];
+    if (pStyle && pStyle.hasOwnProperty(skillId)) return unpack(pStyle[skillId]);
+    return null;
   }
 
   return { load: load, has: has, get: get };
