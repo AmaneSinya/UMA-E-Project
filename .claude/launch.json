@@ -27,6 +27,13 @@
       "runtimeArgs": ["-m", "http.server", "8571"],
       "port": 8571,
       "autoPort": true
+    },
+    {
+      "name": "uma-course-preview-3",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8583"],
+      "port": 8583,
+      "autoPort": false
     }
   ]
 }

@@ -148,7 +148,7 @@
     var styleTag = opts.styleTag ? '<span class="tag tag-style">' + esc(opts.styleTag) + '</span>' : '';
     var uniqueTag = opts.uniqueTag ? '<span class="tag tag-gold">고유</span>' : '';
     var catTag = opts.uniqueTag ? '' : skillCatTag(skillCat(sk));
-    var descLine = sk.desc ? '<div class="skill-desc">' + esc(sk.desc.split(/\\n|\n/)[0] || '') + '</div>' : '';
+    var descLine = sk.desc ? '<div class="skill-desc">' + esc(sk.desc.replace(/\\n|\n/g, ' ')) + '</div>' : '';
     var perPt = res.perPt != null ? res.perPt : (sk.cost > 0 ? res.bashin / sk.cost * 100 : 0);
     var costLine = sk.cost ? ' · ' + sk.cost + 'pt당 ' + perPt.toFixed(2) : '';
     return rankHtml +
@@ -370,13 +370,13 @@
         '</div>';
     }
 
-    var runnerTop = runner.slice(0, 5);
+    var runnerTop = runner.slice(0, 30);
     lastRunnerDetail = runnerTop;
     $('runner-list').innerHTML = runnerTop.map(function (e, i) {
       return charRow(i + 1, e.card, e.style, e.score, '고유기 ' + e.uniqueBashin.toFixed(2) + '마신 포함 보유스킬 합산', i);
     }).join('');
 
-    $('inherit-list').innerHTML = inherit.slice(0, 5).map(function (e, i) {
+    $('inherit-list').innerHTML = inherit.slice(0, 30).map(function (e, i) {
       return charRow(i + 1, e.card, e.style, e.score, e.skillName + (e.cost ? ' (' + e.cost + 'pt)' : ''));
     }).join('');
   }

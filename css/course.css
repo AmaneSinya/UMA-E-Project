@@ -165,7 +165,9 @@ body {
 .tag-green { background: #cdeed2; color: #2f7a3d; }
 
 /* 캐릭터 리스트 */
-.char-list { display: flex; flex-direction: column; gap: 6px; }
+/* 5행(행 58px + 간격 6px)까지만 자연 높이에 반영하고 나머지는 내부 스크롤 —
+   추천 캐릭터 창의 자연 높이가 2열 행 높이를 결정하는 구조를 유지 */
+.char-list { display: flex; flex-direction: column; gap: 6px; max-height: 314px; overflow-y: auto; }
 .char-row {
   display: flex; align-items: center; gap: 10px;
   border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; background: #fffdf8;
