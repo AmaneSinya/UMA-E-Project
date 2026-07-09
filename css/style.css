@@ -381,6 +381,29 @@ body {
   z-index: 1;
 }
 
+/* swap button for selectable goals (choice of target races) */
+.calendar-slot .slot-choice-btn {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  z-index: 1;
+  appearance: none;
+  border: none;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  border-radius: 3px;
+  padding: 2px 5px;
+  cursor: pointer;
+}
+
+.calendar-slot .slot-choice-btn:hover,
+.calendar-slot .slot-choice-btn:focus-visible {
+  background: #2979ff;
+}
+
 /* ---- factor panel ---- */
 .factor-list {
   display: flex;

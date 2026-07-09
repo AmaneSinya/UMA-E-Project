@@ -20,6 +20,9 @@
    코드의 이미지 경로도 전부 `.webp` 기준이다.
 3. **자동 생성 파일은 직접 수정 금지** — 반드시 생성 스크립트를 통해 재생성:
    - `js/data.js` ← `python scripts/build_data_js.py`
+   - `data/uma_characters_ko.json`·`.csv` ← `python scripts/merge_scraped_cards.py`
+     (스크레이핑 오류 교정본 `data/target_race_fixes.json`이 카드별로 목표를 오버라이드.
+     `target_races` 항목은 문자열(고정 목표) 또는 배열(선택형 목표, 첫 항목이 게임 기본값))
    - `js/course/data_*.js` ← `scripts/build_*.py` 계열 (원천: `Resource/master.mdb`, git 미추적)
    - `data/precomp/*.js` (128개, 코스별 사전계산) ← `node scripts/precompute_race_data.js`
 4. **커밋/푸시는 사용자가 요청할 때만.** 푸시하면 1~2분 내 Pages에 반영된다.
@@ -57,6 +60,8 @@ vendor/uma-skill-tools/      GPL 원본 소스 (라이선스 준수용)
   캐릭터 창은 하단 높이 동일. 코스 SVG viewBox 높이는 278 (viz.js).
 - 갤러리 타일·레이스 피커 타일·캘린더 슬롯은 `<button type="button">` (키보드 접근성).
   잠금(목표) 슬롯만 div. 이미지엔 `loading="lazy" decoding="async"`.
+- 선택형 목표(후지 키세키의 NHK 마일컵↔더비 등 13캐릭터)는 잠금 슬롯 좌상단의
+  ⇄ 버튼으로 순환 전환. 선택 상태는 공유 링크 해시의 `gc` 필드로 직렬화된다.
 
 ## 로컬 실행·검증
 

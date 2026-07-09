@@ -8,6 +8,14 @@ entries that match a canonical race name from data/uma_races_ko.json. Generic,
 non-race conditions (e.g. "G1에서 3번 3착 이내로 입상한다", "팬 3000명 이상") don't
 match anything and are dropped, with a log line so they can be reviewed.
 
+data/target_race_fixes.json (curated against GameTora objectiveData, 2026-07-09)
+overrides the whole target_races list for cards the text scrape got wrong: goals
+whose race had no Korean name on the page were silently dropped, and selectable
+goals (one objective offering a choice of races, e.g. Fuji Kiseki's NHK Mile Cup
+vs Japan Derby) only kept the default option. In the fixed lists an entry is
+either a race-name string (fixed goal) or an array of race-name options
+(selectable goal, first option = in-game default).
+
 Run from the project root: python scripts/merge_scraped_cards.py
 """
 import csv
@@ -19,6 +27,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 races = json.loads((ROOT / "data" / "uma_races_ko.json").read_text(encoding="utf-8"))
 canonical_names = {r["name"] for r in races}
+target_race_fixes = json.loads((ROOT / "data" / "target_race_fixes.json").read_text(encoding="utf-8"))
+for card_id, goals in target_race_fixes.items():
+    for goal in goals:
+        for name in (goal if isinstance(goal, list) else [goal]):
+            assert name in canonical_names, f"target_race_fixes.json {card_id}: unknown race '{name}'"
 
 APT_KEYS = ["잔디", "더트", "단거리", "마일", "중거리", "장거리", "도주", "선행", "선입", "추입"]
 
@@ -46,13 +59,16 @@ for path in sorted(glob.glob(str(ROOT / "scripts" / "scrape" / "result_*.json"))
         if card_id in cards:
             continue  # keep first occurrence if a card appears in more than one chunk
 
-        target_races = []
-        for raw in e.get("target_races", []):
-            name = extract_race_name(raw)
-            if name:
-                target_races.append(name)
-            else:
-                dropped_log.append(f"{card_id} {e.get('name_ko')}: dropped '{raw}'")
+        if str(card_id) in target_race_fixes:
+            target_races = target_race_fixes[str(card_id)]
+        else:
+            target_races = []
+            for raw in e.get("target_races", []):
+                name = extract_race_name(raw)
+                if name:
+                    target_races.append(name)
+                else:
+                    dropped_log.append(f"{card_id} {e.get('name_ko')}: dropped '{raw}'")
 
         costume = (e.get("costume_label") or "").strip()
         display_name = f"{e['name_ko']} ({costume})" if costume else e["name_ko"]
@@ -76,7 +92,10 @@ with out_csv.open("w", encoding="utf-8-sig", newline="") as f:
     writer = csv.writer(f)
     writer.writerow(["char_id", "name", *APT_KEYS, "target_races"])
     for c in result:
-        writer.writerow([c["char_id"], c["name"], *[c["aptitude"][k] for k in APT_KEYS], "; ".join(c["target_races"])])
+        goals_text = "; ".join(
+            "|".join(g) if isinstance(g, list) else g for g in c["target_races"]
+        )
+        writer.writerow([c["char_id"], c["name"], *[c["aptitude"][k] for k in APT_KEYS], goals_text])
 
 print(f"merged {len(result)} cards from {len(glob.glob(str(ROOT / 'scripts' / 'scrape' / 'result_*.json')))} result files")
 if dropped_log:

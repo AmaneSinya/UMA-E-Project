@@ -65,8 +65,11 @@
       charIndex: new Map(characters.map((c) => [c.char_id, c])),
       selectedCharId: null,
       filters: Object.fromEntries(FILTER_KEYS.map((k) => [k, false])),
-      // calendar[slotKey] = { raceName, locked } | undefined
+      // calendar[slotKey] = { raceName, locked, goalIndex? } | undefined
       calendar: {},
+      // goalChoices[goalIndex] = option index into a selectable goal's array
+      // (absent = 0, the in-game default)
+      goalChoices: {},
       targetFactorSelections: new Set(),
     };
 
@@ -93,26 +96,58 @@
     return result;
   }
 
-  // Places each target race at the earliest unused matching slot, walking the
+  // A target_races entry is either a race-name string (fixed goal) or an
+  // array of race-name options (selectable goal, index 0 = in-game default).
+  function goalOptions(goal) {
+    return Array.isArray(goal) ? goal : [goal];
+  }
+
+  function goalRaceName(state, goal, goalIndex) {
+    const options = goalOptions(goal);
+    const pick = state.goalChoices[goalIndex];
+    return options[pick >= 1 && pick < options.length ? pick : 0];
+  }
+
+  // Places each target race at the earliest matching slot, walking the
   // calendar in chronological order so recurring race names (available at
-  // multiple tiers) resolve to the correct career stage.
+  // multiple tiers) resolve to the correct career stage. Goals take
+  // precedence: a manual entry sitting on the needed slot is evicted (can
+  // only happen when a goal choice changes after manual placements).
   function autoAssignTargetRaces(state, character) {
     Object.keys(state.calendar).forEach((key) => {
       if (state.calendar[key] && state.calendar[key].locked) delete state.calendar[key];
     });
 
     let cursor = 0;
-    character.target_races.forEach((raceName) => {
+    character.target_races.forEach((goal, goalIndex) => {
+      const raceName = goalRaceName(state, goal, goalIndex);
       const options = (state.raceSlotOptions.get(raceName) || [])
         .map((key) => state.slotIndex.get(key))
         .filter((idx) => idx !== undefined)
         .sort((a, b) => a - b);
-      const chosenIdx = options.find((idx) => idx >= cursor && !state.calendar[state.slots[idx].key]);
+      const chosenIdx = options.find((idx) => {
+        const existing = state.calendar[state.slots[idx].key];
+        return idx >= cursor && (!existing || !existing.locked);
+      });
       if (chosenIdx === undefined) return; // no free matching slot found
       const key = state.slots[chosenIdx].key;
-      state.calendar[key] = { raceName, locked: true };
+      state.calendar[key] = { raceName, locked: true, goalIndex };
       cursor = chosenIdx + 1;
     });
+  }
+
+  // Switches a selectable goal to another of its options and re-places all
+  // goal races. Returns false for invalid indices or non-selectable goals.
+  function setGoalChoice(state, goalIndex, optionIndex) {
+    const character = getCharacter(state, state.selectedCharId);
+    if (!character) return false;
+    const goal = character.target_races[goalIndex];
+    if (!Array.isArray(goal)) return false;
+    if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= goal.length) return false;
+    if (optionIndex === 0) delete state.goalChoices[goalIndex];
+    else state.goalChoices[goalIndex] = optionIndex;
+    autoAssignTargetRaces(state, character);
+    return true;
   }
 
   function selectCharacter(state, charId) {
@@ -120,6 +155,7 @@
     if (!character) return;
     state.selectedCharId = charId;
     state.calendar = {};
+    state.goalChoices = {};
     state.filters = autoFilterDefaults(character.aptitude);
     autoAssignTargetRaces(state, character);
   }
@@ -158,6 +194,8 @@
     raceByName,
     autoFilterDefaults,
     autoAssignTargetRaces,
+    goalOptions,
+    setGoalChoice,
     selectCharacter,
     setManualSlot,
     toggleFilter,

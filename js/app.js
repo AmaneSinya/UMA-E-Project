@@ -222,6 +222,29 @@
         badge.className = "slot-badge";
         badge.textContent = "목표";
         div.appendChild(badge);
+
+        // Selectable goal (in-game choice of races): offer a swap button that
+        // cycles through the options and re-places the goal races.
+        const character = S.getCharacter(state, state.selectedCharId);
+        const goal = character && entry.goalIndex !== undefined
+          ? character.target_races[entry.goalIndex]
+          : null;
+        if (Array.isArray(goal)) {
+          const current = state.goalChoices[entry.goalIndex] || 0;
+          const next = (current + 1) % goal.length;
+          const swap = document.createElement("button");
+          swap.type = "button";
+          swap.className = "slot-choice-btn";
+          swap.textContent = "⇄";
+          swap.title = `선택형 목표 (${goal.join(" / ")})\n클릭하여 변경 → ${goal[next]}`;
+          swap.setAttribute("aria-label", `목표 레이스 변경: ${goal[next]}(으)로 전환`);
+          swap.addEventListener("click", (e) => {
+            e.stopPropagation();
+            S.setGoalChoice(state, entry.goalIndex, next);
+            renderAll();
+          });
+          div.appendChild(swap);
+        }
       }
       div.appendChild(thumbOrFallback(raceThumbSrc(entry.raceName), entry.raceName, "slot-thumb", "slot-thumb-fallback"));
     } else {
@@ -482,12 +505,14 @@
       c: state.selectedCharId,
       f: state.filters,
       // locked (target) slots are re-created automatically on character
-      // select, so only manual placements need to travel in the URL
+      // select, so only manual placements need to travel in the URL —
+      // plus the non-default picks for selectable goals
       cal: Object.fromEntries(
         Object.entries(state.calendar).filter(([, e]) => !e.locked)
       ),
       sel: [...state.targetFactorSelections],
     };
+    if (Object.keys(state.goalChoices).length) payload.gc = state.goalChoices;
     const bytes = new TextEncoder().encode(JSON.stringify(payload));
     const encoded = btoa(String.fromCharCode(...bytes));
     const url = `${location.origin}${location.pathname}#${encoded}`;
@@ -513,6 +538,11 @@
 
       if (!S.getCharacter(state, payload.c)) return false;
       S.selectCharacter(state, payload.c);
+
+      // re-apply selectable-goal picks (validated inside setGoalChoice)
+      Object.entries(payload.gc || {}).forEach(([goalIndex, optionIndex]) => {
+        S.setGoalChoice(state, Number(goalIndex), Number(optionIndex));
+      });
 
       const filters = payload.f || {};
       S.FILTER_KEYS.forEach((key) => {
