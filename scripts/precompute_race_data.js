@@ -65,8 +65,10 @@ function isCondSensitive(sk) {
     /season|weather/.test(b.cond || '') || /season|weather/.test(b.pre || ''));
 }
 
-// 추천 스킬 리스트 대상: 일반 스킬 + 고유기 (앱의 startSkillEval 필터와 동일)
-const LIST_IDS = Object.keys(SKILLS).filter((id) => SKILLS[id].kind === 'normal' || SKILLS[id].kind === 'unique');
+// 추천 스킬 리스트 대상: 일반 스킬 + 고유기 + 계승판 고유기 (앱의 startSkillEval 필터와 동일.
+// 계승판은 '계승 추천순' 정렬에서 apt 없이(SAA) 각질별로 평가된다)
+const LIST_IDS = Object.keys(SKILLS).filter((id) =>
+  SKILLS[id].kind === 'normal' || SKILLS[id].kind === 'unique' || SKILLS[id].kind === 'inherit');
 const SENSITIVE = {};
 LIST_IDS.forEach((id) => { if (isCondSensitive(SKILLS[id])) SENSITIVE[id] = 1; });
 

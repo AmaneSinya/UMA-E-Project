@@ -18,8 +18,9 @@
     weather: 1,
     groundCond: 1,
     styleFilter: 0,        // 0 전체
-    sortMode: 'bashin',    // bashin | perPt
-    showUnique: true       // 추천 스킬 목록에 고유기 포함 여부
+    sortMode: 'bashin',    // bashin | perPt | inherit(계승 추천순 — 계승판 고유기 평가)
+    showUnique: true,      // 추천 스킬 목록에 고유기 포함 여부
+    searchQuery: ''        // 스킬 이름 검색어
   };
 
   var DATA = window.UMA_COURSE_DATA;
@@ -27,7 +28,23 @@
   var CARDS = window.UMA_CARD_DATA.cards;
   var SOURCES = window.UMA_SKILL_SOURCES || { hints: {}, supports: {} };
 
-  Object.keys(SKILLS).forEach(function (sid) { SKILLS[sid].id = sid; });
+  // 검색용 정규화(공백 제거+소문자)와 초성열을 미리 계산해 둔다
+  var CHOSUNG = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  function normText(s) { return String(s).toLowerCase().replace(/\s+/g, ''); }
+  function chosungText(s) {
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      out += (c >= 0xAC00 && c <= 0xD7A3) ? CHOSUNG[Math.floor((c - 0xAC00) / 588)] : s[i];
+    }
+    return out;
+  }
+  Object.keys(SKILLS).forEach(function (sid) {
+    var sk = SKILLS[sid];
+    sk.id = sid;
+    sk._n = normText(sk.name);
+    sk._c = chosungText(sk._n);
+  });
 
   // 캐릭터 이름 + 의상 버전 (의상마다 성능이 다르므로 함께 표기)
   function charLabel(card) {
@@ -42,7 +59,11 @@
       var sids = {};
       (card.innate || []).forEach(function (s) { sids[String(s)] = 1; });
       (card.skills || []).forEach(function (s) { sids[String(s[0])] = 1; });
-      if (card.unique) sids[String(card.unique)] = 1;
+      if (card.unique) {
+        sids[String(card.unique)] = 1;
+        // 계승판(+800000) 고유기도 원본 캐릭터로 연결 (계승 추천순 획득 루트 표시용)
+        if (SKILLS[String(card.unique + 800000)]) sids[String(card.unique + 800000)] = 1;
+      }
       var key = card.chara + '|' + (card.outfit || '');
       Object.keys(sids).forEach(function (sid) {
         var byOutfit = CHAR_ROUTE[sid] || (CHAR_ROUTE[sid] = {});
@@ -105,24 +126,98 @@
     fillOpt($('sel-weather'), WEATHERS, 'weather');
     fillOpt($('sel-ground'), GROUND_CONDS, 'groundCond');
 
-    document.querySelectorAll('#style-tabs button').forEach(function (btn) {
+    document.querySelectorAll('#style-tabs button[data-style]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         state.styleFilter = parseInt(btn.dataset.style, 10);
-        document.querySelectorAll('#style-tabs button').forEach(function (b) { b.classList.toggle('active', b === btn); });
+        document.querySelectorAll('#style-tabs button[data-style]').forEach(function (b) { b.classList.toggle('active', b === btn); });
         startSkillEval();
       });
     });
     document.querySelectorAll('#sort-tabs button').forEach(function (btn) {
       btn.addEventListener('click', function () {
+        var prev = state.sortMode;
         state.sortMode = btn.dataset.sort;
         document.querySelectorAll('#sort-tabs button').forEach(function (b) { b.classList.toggle('active', b === btn); });
-        renderSkillList();   // 재계산 없이 정렬만
+        // 계승 추천순은 평가 대상(계승판 고유기)이 달라 재평가, 그 외에는 정렬만
+        if ((prev === 'inherit') !== (state.sortMode === 'inherit')) startSkillEval();
+        else renderSkillList();
       });
     });
     $('toggle-unique').addEventListener('click', function () {
       state.showUnique = !state.showUnique;
       $('toggle-unique').classList.toggle('active', state.showUnique);
       renderSkillList();   // 재계산 없이 필터만
+    });
+    initSearch();
+  }
+
+  // ---------- 스킬 이름 검색 + 자동 완성 ----------
+  function matchSkill(sk, q) {
+    return sk._n.indexOf(q) !== -1 || sk._c.indexOf(q) !== -1;
+  }
+
+  function initSearch() {
+    var input = $('skill-search');
+    var box = $('skill-suggest');
+    var items = [];   // 현재 표시 중인 제안 [{name}]
+    var idx = -1;     // 키보드 포커스 위치
+
+    function hideSuggest() { box.hidden = true; items = []; idx = -1; }
+
+    function renderSuggest() {
+      if (!items.length) { hideSuggest(); return; }
+      box.innerHTML = items.map(function (it, i) {
+        return '<div class="skill-suggest-item' + (i === idx ? ' active' : '') + '" data-i="' + i + '">' +
+          '<span>' + esc(it.name) + '</span>' +
+          '<span class="sug-val">' + it.bashin.toFixed(2) + '마신</span></div>';
+      }).join('');
+      box.hidden = false;
+    }
+
+    function updateSuggest() {
+      var q = normText(input.value);
+      if (!q) { hideSuggest(); return; }
+      var best = {};   // 같은 이름(고유기/계승판 등)은 최고 마신이득으로 대표
+      lastEntries.forEach(function (e) {
+        if (!matchSkill(e.sk, q)) return;
+        if (!best[e.sk.name] || e.res.bashin > best[e.sk.name]) best[e.sk.name] = e.res.bashin;
+      });
+      items = Object.keys(best).map(function (name) { return { name: name, bashin: best[name] }; });
+      items.sort(function (a, b) { return b.bashin - a.bashin; });
+      items = items.slice(0, 8);
+      idx = -1;
+      renderSuggest();
+    }
+
+    function pick(i) {
+      if (i < 0 || i >= items.length) return;
+      input.value = items[i].name;
+      state.searchQuery = items[i].name;
+      hideSuggest();
+      renderSkillList();
+    }
+
+    input.addEventListener('input', function () {
+      state.searchQuery = input.value;
+      renderSkillList();
+      updateSuggest();
+    });
+    input.addEventListener('keydown', function (e) {
+      if (box.hidden && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { updateSuggest(); return; }
+      if (e.key === 'ArrowDown') { e.preventDefault(); idx = Math.min(idx + 1, items.length - 1); renderSuggest(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); idx = Math.max(idx - 1, 0); renderSuggest(); }
+      else if (e.key === 'Enter') { if (idx >= 0) pick(idx); else hideSuggest(); }
+      else if (e.key === 'Escape') { hideSuggest(); }
+    });
+    input.addEventListener('blur', function () {
+      // 제안 클릭(mousedown)이 blur 보다 먼저 처리되도록 지연 후 닫기
+      setTimeout(hideSuggest, 150);
+    });
+    box.addEventListener('mousedown', function (e) {
+      var row = e.target.closest('.skill-suggest-item');
+      if (!row) return;
+      e.preventDefault();   // input blur 방지
+      pick(parseInt(row.dataset.i, 10));
     });
   }
 
@@ -141,13 +236,14 @@
     return '';
   }
 
-  // opts: { rank, styleTag, uniqueTag }
+  // opts: { rank, styleTag, uniqueTag, inheritTag }
   function skillRowInner(sk, res, opts) {
     opts = opts || {};
     var rankHtml = opts.rank != null ? '<div class="skill-rank">' + opts.rank + '</div>' : '';
     var styleTag = opts.styleTag ? '<span class="tag tag-style">' + esc(opts.styleTag) + '</span>' : '';
-    var uniqueTag = opts.uniqueTag ? '<span class="tag tag-gold">고유</span>' : '';
-    var catTag = opts.uniqueTag ? '' : skillCatTag(skillCat(sk));
+    var uniqueTag = opts.uniqueTag ? '<span class="tag tag-gold">고유</span>'
+      : opts.inheritTag ? '<span class="tag tag-inherit">계승</span>' : '';
+    var catTag = (opts.uniqueTag || opts.inheritTag) ? '' : skillCatTag(skillCat(sk));
     var descLine = sk.desc ? '<div class="skill-desc">' + esc(sk.desc.replace(/\\n|\n/g, ' ')) + '</div>' : '';
     var perPt = res.perPt != null ? res.perPt : (sk.cost > 0 ? res.bashin / sk.cost * 100 : 0);
     var costLine = sk.cost ? ' · ' + sk.cost + 'pt당 ' + perPt.toFixed(2) : '';
@@ -184,9 +280,11 @@
     var jobs = [];
     var meta = {};
 
+    // 계승 추천순: 계승판 고유기(kind inherit)만, 그 외: 일반+고유
+    var inheritMode = state.sortMode === 'inherit';
     Object.keys(SKILLS).forEach(function (sid) {
       var sk = SKILLS[sid];
-      if (sk.kind !== 'normal' && sk.kind !== 'unique') return;
+      if (inheritMode ? sk.kind !== 'inherit' : (sk.kind !== 'normal' && sk.kind !== 'unique')) return;
       var styles = stylesForSkill(sk);
       if (styles === null) return;
       styles.forEach(function (style) {
@@ -243,6 +341,8 @@
   function renderSkillList() {
     var list = $('skill-list');
     var entries = state.showUnique ? lastEntries.slice() : lastEntries.filter(function (e) { return !e.unique; });
+    var q = normText(state.searchQuery);
+    if (q) entries = entries.filter(function (e) { return matchSkill(e.sk, q); });
     var key = state.sortMode === 'perPt' ? 'perPt' : 'bashin';
     entries.sort(function (a, b) { return b.res[key] - a.res[key]; });
 
@@ -252,7 +352,10 @@
       var row = document.createElement('div');
       row.className = 'skill-row skill-row-clickable skill-cat-' + skillCat(e.sk);
       row.dataset.skillId = e.id;
-      row.innerHTML = skillRowInner(e.sk, e.res, { rank: i + 1, styleTag: STYLE_NAMES[e.req], uniqueTag: e.unique });
+      row.innerHTML = skillRowInner(e.sk, e.res, {
+        rank: i + 1, styleTag: STYLE_NAMES[e.req],
+        uniqueTag: e.unique, inheritTag: e.sk.kind === 'inherit'
+      });
       frag.appendChild(row);
     });
     list.appendChild(frag);
