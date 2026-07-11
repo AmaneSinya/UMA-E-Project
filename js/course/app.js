@@ -169,10 +169,13 @@
   var skillEvalSeq = 0;      // 스킬 리스트 평가 자체의 최신성 (스타일 탭 전환 포함)
   var lastEntries = [];      // 마지막 렌더 대상 (정렬 토글 재사용)
 
-  function styleForSkill(sk) {
+  // 평가할 각질 목록. 전체 모드에서 각질 무관 스킬은 4개 각질을 모두 평가해
+  // 최댓값을 취한다 — 조건이 순위(포지션)에 묶인 스킬(예: 최후방 유지 요구)은
+  // 특정 각질에서만 발동하므로 대표 각질 하나로는 0이 되어 목록에서 누락된다.
+  function stylesForSkill(sk) {
     var req = window.UmaEngine.requiredStyle(sk);
-    if (state.styleFilter !== 0) return req !== 0 && req !== state.styleFilter ? null : state.styleFilter;
-    return req || 2;
+    if (state.styleFilter !== 0) return req !== 0 && req !== state.styleFilter ? null : [state.styleFilter];
+    return req ? [req] : [1, 2, 3, 4];
   }
 
   function startSkillEval() {
@@ -184,11 +187,13 @@
     Object.keys(SKILLS).forEach(function (sid) {
       var sk = SKILLS[sid];
       if (sk.kind !== 'normal' && sk.kind !== 'unique') return;
-      var style = styleForSkill(sk);
-      if (style === null) return;
-      var key = window.UmaRaceEngine.jobKey(ctx, sid, style, null);
-      meta[key] = { id: sid, sk: sk, req: window.UmaEngine.requiredStyle(sk), unique: sk.kind === 'unique' };
-      jobs.push({ skillId: sid, style: style });
+      var styles = stylesForSkill(sk);
+      if (styles === null) return;
+      styles.forEach(function (style) {
+        var key = window.UmaRaceEngine.jobKey(ctx, sid, style, null);
+        meta[key] = { id: sid, sk: sk, req: window.UmaEngine.requiredStyle(sk), unique: sk.kind === 'unique' };
+        jobs.push({ skillId: sid, style: style });
+      });
     });
 
     lastEntries = [];
@@ -217,20 +222,22 @@
   }
 
   function buildEntries(resultMap, meta) {
-    var out = [];
+    var best = {};   // skillId -> entry (같은 스킬을 여러 각질로 평가한 경우 최댓값)
     Object.keys(resultMap).forEach(function (key) {
       var m = meta[key];
       var r = resultMap[key];
       if (!m || !r || !r.ok || r.bashin <= 0.005) return;
-      out.push({
+      var cur = best[m.id];
+      if (cur && cur.res.bashin >= r.bashin) return;
+      best[m.id] = {
         id: m.id, sk: m.sk, req: m.req, unique: m.unique,
         res: {
           bashin: r.bashin, min: r.min || 0, max: r.max || 0, prob: r.prob,
           perPt: m.sk.cost > 0 ? r.bashin / m.sk.cost * 100 : 0
         }
-      });
+      };
     });
-    lastEntries = out;
+    lastEntries = Object.keys(best).map(function (id) { return best[id]; });
   }
 
   function renderSkillList() {
