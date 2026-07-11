@@ -122,7 +122,13 @@ def build_skills():
         is_normal = 200000 <= sid < 300000 and sid in costs
         is_unique = 100000 <= sid < 200000 and r['rarity'] >= 3
         is_inherit = 900000 <= sid < 1000000
-        if not (is_normal or is_unique or is_inherit):
+        # 각성 스킬(고유 아님, rarity 6): 카드별 조건 충족 시 일반 스킬이 자동으로
+        # 강화판으로 승급되는 스킬. id = card_id(6자리) + 3자리 접미사 형태가 대부분이나
+        # 전부는 아니라서(카드 미매칭분은 build_cards에서 소유자 없이 남음) 소유권과
+        # 무관하게 rarity만으로 판별한다. 훈련 중 포인트 구매 불가(disable_singlemode=1)라
+        # costs 테이블에 없어 cost는 자연히 0으로 떨어진다.
+        is_awakened = r['rarity'] == 6
+        if not (is_normal or is_unique or is_inherit or is_awakened):
             continue
         if is_untranslated(r['name'], r['description']):
             continue
@@ -155,7 +161,7 @@ def build_skills():
             'cost': costs.get(sid, 0),
             'icon': r['icon_id'],
             'blocks': blocks,
-            'kind': 'inherit' if is_inherit else ('unique' if is_unique else 'normal'),
+            'kind': 'inherit' if is_inherit else ('unique' if is_unique else ('awakened' if is_awakened else 'normal')),
         }
     con.close()
     mdb.close()
@@ -194,6 +200,15 @@ def build_cards():
     for r in con.execute('SELECT card_id, skill_id, need_rank FROM card_available_skills'):
         avail.setdefault(r['card_id'], []).append([r['skill_id'], r['need_rank']])
 
+    # 각성 스킬 소유자: id 의 앞 6자리가 card_id 와 일치하는 경우만 연결(전체 610개 중
+    # 약 570개). 나머지는 지원카드 전용 등 다른 접두 규칙이라 소유자 없이 공용으로 남긴다.
+    known_card_ids = {r[0] for r in con.execute('SELECT card_id FROM cards')}
+    awakened_of = {}
+    for sid, in mdb.execute('SELECT id FROM skill_data WHERE rarity = 6'):
+        cid = sid // 1000
+        if cid in known_card_ids:
+            awakened_of.setdefault(cid, []).append(sid)
+
     # trainee-card costume label (text_data category 5 = "[의상명]"); different
     # costumes of the same character are distinct trainees with distinct kits.
     outfit_of = {}
@@ -213,6 +228,7 @@ def build_cards():
             'unique': unique_of.get(cid, 0),
             'innate': innate_of.get(cid, []),
             'skills': avail.get(cid, []),
+            'awakened': awakened_of.get(cid, []),
             'apt': apt_of.get(cid, [0] * 10),
         })
     con.close()

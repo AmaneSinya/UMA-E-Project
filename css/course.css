@@ -172,6 +172,7 @@ body {
 .skill-row.skill-cat-normal { background: #fffdf8; border-color: var(--line); }
 .skill-row.skill-cat-gold { background: #fdf6e3; border-color: #ecd9a0; }
 .skill-row.skill-cat-pink { background: #fdeaf3; border-color: #f0a8c9; }
+.skill-row.skill-cat-awaken { background: #fdf0e6; border-color: #eab088; }
 .skill-row.skill-cat-passive { background: #eaf7ec; border-color: #a8d9b0; }
 .skill-rank { width: 26px; text-align: center; font-weight: 700; color: var(--sub); font-size: 13px; flex: none; }
 .skill-main { flex: 1; min-width: 0; }
@@ -188,6 +189,7 @@ body {
 .tag-pink { background: #f9cfe4; color: #a8386b; }
 .tag-green { background: #cdeed2; color: #2f7a3d; }
 .tag-inherit { background: #d9e6f7; color: #2f5a8a; }
+.tag-awaken { background: #f9d9c2; color: #a04f1e; }
 
 /* 캐릭터 리스트 */
 /* 5행(행 58px + 간격 6px)까지만 자연 높이에 반영하고 나머지는 내부 스크롤 —

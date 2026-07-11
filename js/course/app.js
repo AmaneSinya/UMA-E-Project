@@ -59,6 +59,7 @@
       var sids = {};
       (card.innate || []).forEach(function (s) { sids[String(s)] = 1; });
       (card.skills || []).forEach(function (s) { sids[String(s[0])] = 1; });
+      (card.awakened || []).forEach(function (s) { sids[String(s)] = 1; });
       if (card.unique) {
         sids[String(card.unique)] = 1;
         // 계승판(+800000) 고유기도 원본 캐릭터로 연결 (계승 추천순 획득 루트 표시용)
@@ -221,15 +222,17 @@
     });
   }
 
-  // ---------- 스킬 등급 색상 (일반/강화/진화/패시브) ----------
+  // ---------- 스킬 등급 색상 (일반/강화/진화/각성/패시브) ----------
   function skillCat(sk) {
     if (sk.blocks && sk.blocks.length === 1 && sk.blocks[0].dur === -1) return 'passive';
+    if (sk.rarity === 6) return 'awaken';
     if (sk.rarity === 5) return 'pink';
     if (sk.rarity === 2 || sk.rarity === 4) return 'gold';
     return 'normal';
   }
 
   function skillCatTag(cat) {
+    if (cat === 'awaken') return '<span class="tag tag-awaken">각성</span>';
     if (cat === 'pink') return '<span class="tag tag-pink">진화</span>';
     if (cat === 'gold') return '<span class="tag tag-gold">금</span>';
     if (cat === 'passive') return '<span class="tag tag-green">패시브</span>';
@@ -284,7 +287,7 @@
     var inheritMode = state.sortMode === 'inherit';
     Object.keys(SKILLS).forEach(function (sid) {
       var sk = SKILLS[sid];
-      if (inheritMode ? sk.kind !== 'inherit' : (sk.kind !== 'normal' && sk.kind !== 'unique')) return;
+      if (inheritMode ? sk.kind !== 'inherit' : (sk.kind !== 'normal' && sk.kind !== 'unique' && sk.kind !== 'awakened')) return;
       var styles = stylesForSkill(sk);
       if (styles === null) return;
       styles.forEach(function (style) {
@@ -386,8 +389,8 @@
         p.uniqueKey = window.UmaRaceEngine.jobKey(ctx, String(card.unique), style, apt);
         jobs.push({ skillId: String(card.unique), style: style, apt: apt });
       }
-      // 보유 일반 스킬: 캐시 재사용을 위해 기본 적성(S/A/A)으로 평가
-      var held = card.innate.concat(card.skills.map(function (s) { return s[0]; }));
+      // 보유 일반 스킬(각성판 포함): 캐시 재사용을 위해 기본 적성(S/A/A)으로 평가
+      var held = card.innate.concat(card.skills.map(function (s) { return s[0]; })).concat(card.awakened || []);
       held.forEach(function (sid) {
         var sk = SKILLS[String(sid)];
         if (!sk) return;
