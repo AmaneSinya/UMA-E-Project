@@ -221,21 +221,37 @@
   // penalized), by pairing an unused race next to an already-filled slot.
   function ensureWinStreak(state, plannedSet, warnings) {
     const filled = S.filledSlotBooleans(state);
-    for (let i = 0; i < filled.length; i++) {
-      if (!filled[i]) continue;
-      const neighbors = [i - 1, i + 1];
-      for (const n of neighbors) {
-        if (n < 0 || n >= filled.length || filled[n]) continue;
-        const beyond = n < i ? n - 1 : n + 1;
-        if (beyond >= 0 && beyond < filled.length && filled[beyond]) continue; // would create a length-3 run
-        const key = state.slots[n].key;
-        const candidate = state.races.find((r) => (state.raceSlotOptions.get(r.name) || []).includes(key) && !plannedSet.has(r.name));
-        if (candidate) {
-          state.calendar[key] = { raceName: candidate.name, locked: false, source: "factor" };
-          plannedSet.add(candidate.name);
-          return true;
+
+    // Two passes, same convention as fillChoiceTasks: prefer an aptitude-
+    // allowed candidate first, and only fall back to a filtered one (with a
+    // warning) if no slot has a non-filtered option at all.
+    const findCandidate = (allowFiltered) => {
+      for (let i = 0; i < filled.length; i++) {
+        if (!filled[i]) continue;
+        const neighbors = [i - 1, i + 1];
+        for (const n of neighbors) {
+          if (n < 0 || n >= filled.length || filled[n]) continue;
+          const beyond = n < i ? n - 1 : n + 1;
+          if (beyond >= 0 && beyond < filled.length && filled[beyond]) continue; // would create a length-3 run
+          const key = state.slots[n].key;
+          const candidate = state.races.find(
+            (r) =>
+              (state.raceSlotOptions.get(r.name) || []).includes(key) &&
+              !plannedSet.has(r.name) &&
+              (allowFiltered || !isRaceFiltered(state, r.name))
+          );
+          if (candidate) return { key, candidate };
         }
       }
+      return null;
+    };
+
+    const found = findCandidate(false) || findCandidate(true);
+    if (found) {
+      warnIfFiltered(state, found.candidate.name, warnings);
+      state.calendar[found.key] = { raceName: found.candidate.name, locked: false, source: "factor" };
+      plannedSet.add(found.candidate.name);
+      return true;
     }
     warnings.push("연전연승(연속 출전 2회) 조건을 만족할 빈 슬롯을 찾지 못했습니다.");
     return false;
