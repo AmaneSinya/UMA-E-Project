@@ -462,6 +462,13 @@
     renderDescription();
   }
 
+  // Keep the URL hash reserved for shared schedules, not section navigation.
+  document.querySelectorAll("[data-scroll-target]").forEach((button) => {
+    button.addEventListener("click", () => {
+      document.getElementById(button.dataset.scrollTarget).scrollIntoView({ block: "start" });
+    });
+  });
+
   el.charaCardTrigger.addEventListener("click", openGallery);
   el.galleryClose.addEventListener("click", closeGallery);
   el.gallery.addEventListener("click", (e) => {
@@ -577,3 +584,4 @@
   }
   renderAll();
 })();
+

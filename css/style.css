@@ -745,3 +745,149 @@ button.calendar-slot {
   padding: 6px;
   border-radius: 4px;
 }
+
+
+/* Keep the desktop dashboard intact; smaller screens use document scrolling
+   instead of squeezing four columns into a fixed-height viewport. */
+.mobile-section-nav { display: none; }
+
+.gallery-header { flex-shrink: 0; }
+.gallery-search { min-width: 0; }
+.gallery-close { flex-shrink: 0; }
+.gallery-grid,
+.race-picker-grid,
+.calendar-expand-columns {
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+body:has(.gallery-overlay:not(.hidden)) { overflow: hidden; }
+
+@media (max-width: 1400px) {
+  .page {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  .app {
+    flex: none;
+    grid-template-columns: 260px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: start;
+  }
+
+  .column-stack { min-width: 0; }
+  .column-stack .panel-character { flex: none; }
+
+  .calendar-factors-row {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .calendar-factors-row .panel-calendar,
+  .calendar-factors-row .panel-factors { flex: none; }
+  .panel-description { grid-column: 1; grid-row: 2; }
+  .panel, .factor-list-scroll { overflow: visible; }
+  .factor-group-fill, .factor-group-fill .factor-list { flex: none; }
+}
+
+@media (max-width: 900px) {
+  html { scroll-padding-bottom: 80px; }
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    padding: 12px;
+  }
+
+  .column-stack, .calendar-factors-row, .panel-description {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .mobile-section-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    gap: 4px;
+    padding: 6px 12px;
+    background: #f0f0f0;
+    border-bottom: 1px solid #ddd;
+  }
+
+  .mobile-section-nav button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    color: #176b36;
+    background: #fff;
+    border: 1px solid #c8dfcf;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: bold;
+  }
+
+  .panel { scroll-margin-top: 68px; }
+  .filter-toggle, .tier-tab, .factor-chip, .action-button,
+  .gallery-close, .donate-link { min-height: 44px; }
+  .icon-button { width: 44px; height: 44px; flex-shrink: 0; }
+  .panel-header-spacer { width: 44px; }
+  .factor-chip { font-size: 14px; }
+  .factor-progress { flex-shrink: 0; }
+
+  .action-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    gap: 8px;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    background: #f0f0f0;
+    border-top: 1px solid #ddd;
+  }
+
+  .action-bar .action-button { flex: 1; min-width: 0; }
+  .gallery-search { font-size: 16px; min-height: 44px; }
+
+  .gallery-modal {
+    width: calc(100% - 24px);
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 12px;
+  }
+
+  /* The full calendar reads top-to-bottom, not as three off-screen columns. */
+  .calendar-expand-modal {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .calendar-expand-columns { flex-direction: column; }
+  .calendar-expand-column { flex: none; width: 100%; min-width: 0; }
+}
+
+@media (max-width: 600px) {
+  .app { padding: 8px; gap: 8px; }
+  .calendar-factors-row { gap: 8px; }
+  .panel { padding: 10px; }
+  .calendar-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .calendar-slot .slot-label { font-size: 12px; }
+  .calendar-slot .slot-choice-btn { min-width: 44px; min-height: 44px; font-size: 16px; }
+  .calendar-slot .slot-badge { font-size: 10px; }
+  .gallery-modal { width: calc(100% - 16px); padding: 10px; }
+  .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px; }
+  .race-picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .calendar-expand-modal { width: 100%; }
+  .race-picker-title { font-size: 14px; min-width: 0; }
+  .gallery-header { gap: 6px; }
+  .gallery-close { padding: 8px 12px; }
+  .action-bar { padding-left: 8px; padding-right: 8px; }
+}
