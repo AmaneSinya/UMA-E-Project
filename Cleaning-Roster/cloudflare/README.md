@@ -42,3 +42,6 @@
 ## 소속 및 중복 장소 업데이트
 기존 DB에는 `0003_groups.sql`을 1회 실행합니다. 기존 roster 테이블은 백업으로 남기고 새 roster_v2에 ID·이름·숨김 상태를 보존합니다. 분류는 NULL로 유지하며 UI에서 지정해야 배정됩니다.
 장소는 UUID별 독립 항목이므로 이름이 같아도 추가 가능합니다. 인원은 같은 소속·이름 중복을 막습니다. 삭제 후 복원은 UI의 “방금 삭제 되돌리기”를 사용합니다. 같은 이름의 장소 재추가는 복원이 아니라 새 장소입니다.
+
+## Shared ON/OFF and one-person slots
+Apply `migrations/0004_enabled.sql` before deploying the current Worker. Existing records default to ON; names/categories/IDs/deletion records remain unchanged. PATCH `{id,kind,name,enabled:true|false}` changes only that item's state. GET includes all non-deleted items with a boolean `enabled` field. New items default ON. OFF items remain editable but are excluded from daily assignment. The frontend uses one person per active original slot, prioritizes constrained groups then All, and shows overflow/ineligible/unclassified people with individual reasons in a separate “통과 (자동)” card. A real named 통과 place remains an independent normal place.

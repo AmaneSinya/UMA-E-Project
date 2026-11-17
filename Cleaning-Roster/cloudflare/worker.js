@@ -23,7 +23,9 @@ export default {async fetch(request,env) {
    let body,name;try{body=JSON.parse(new TextDecoder().decode(bytes));name=normalize(body.name);}catch{return reply({error:'이름을 1~40자로 입력해주세요.'},400);}
    if(!['areas','people'].includes(body.kind))return reply({error:'목록 종류가 올바르지 않습니다.'},400);
    const category=body.category;
-   if(request.method!=='DELETE' && !(body.restore===true) && !(['4생','7생',...(body.kind==='areas'?['All']:[])].includes(category)))return reply({error:'소속을 선택해주세요.'},400);
+   const toggle=request.method==='PATCH' && Object.hasOwn(body,'enabled');
+   if(toggle && (typeof body.enabled!=='boolean'||body.restore===true||Object.hasOwn(body,'category')))return reply({error:'ON/OFF 요청이 올바르지 않습니다.'},400);
+   if(request.method!=='DELETE' && !(body.restore===true) && !toggle && !(['4생','7생',...(body.kind==='areas'?['All']:[])].includes(category)))return reply({error:'소속을 선택해주세요.'},400);
    if(request.method==='POST') {
     if(typeof body.id!=='string'||!/^[0-9a-f-]{36}$/.test(body.id))return reply({error:'등록 ID가 올바르지 않습니다.'},400);
     await env.DB.prepare('INSERT OR IGNORE INTO roster_v2 (id,kind,name,category) SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM roster_v2 WHERE kind=? AND deleted_at IS NULL)<200').bind(body.id,body.kind,name,category,body.kind).run();
@@ -31,11 +33,12 @@ export default {async fetch(request,env) {
    } else {
     if(typeof body.id!=='string'||!/^[0-9a-f-]{36,64}$/.test(body.id))return reply({error:'항목 ID가 올바르지 않습니다.'},400);
     if(request.method==='DELETE')await env.DB.prepare('UPDATE roster_v2 SET deleted_at=CURRENT_TIMESTAMP WHERE id=? AND kind=? AND name=? AND deleted_at IS NULL').bind(body.id,body.kind,name).run();
+    else if(toggle)await env.DB.prepare('UPDATE roster_v2 SET enabled=? WHERE id=? AND kind=? AND name=? AND deleted_at IS NULL').bind(body.enabled?1:0,body.id,body.kind,name).run();
     else if(body.restore===true)await env.DB.prepare('UPDATE OR IGNORE roster_v2 SET deleted_at=NULL WHERE id=? AND kind=? AND name=? AND (SELECT COUNT(*) FROM roster_v2 WHERE kind=? AND deleted_at IS NULL)<200').bind(body.id,body.kind,name,body.kind).run();
     else await env.DB.prepare('UPDATE OR IGNORE roster_v2 SET category=? WHERE id=? AND kind=? AND name=? AND deleted_at IS NULL').bind(category,body.id,body.kind,name).run();
    }
   }
-  const {results}=await env.DB.prepare('SELECT id,kind,name,category FROM roster_v2 WHERE deleted_at IS NULL ORDER BY id').all();
-  const snapshot={areas:[],people:[],date:date()};for(const row of results)snapshot[row.kind].push({id:row.id,name:row.name,category:row.category});return reply(snapshot);
+  const {results}=await env.DB.prepare('SELECT id,kind,name,category,enabled FROM roster_v2 WHERE deleted_at IS NULL ORDER BY id').all();
+  const snapshot={areas:[],people:[],date:date()};for(const row of results)snapshot[row.kind].push({id:row.id,name:row.name,category:row.category,enabled:row.enabled!==0});return reply(snapshot);
  }catch{return reply({error:'공유 저장소를 이용할 수 없어요. 무료 사용량 한도 또는 일시적 오류일 수 있습니다. 나중에 다시 시도해주세요.'},503);}
 }};
