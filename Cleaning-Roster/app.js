@@ -1,5 +1,5 @@
-import {API_URL} from './config.js?v=20261117-toggle1';
-import {assign,groupAssignments,normalizeName,koreaDate} from './core.js?v=20261117-toggle1';
+import {API_URL} from './config.js?v=20261117-sort1';
+import {assign,groupAssignments,normalizeName,koreaDate,sortDisplay,sortPassDisplay} from './core.js?v=20261117-sort1';
 const $=id=>document.getElementById(id);
 let undo=null;
 let state={areas:[],people:[],date:koreaDate()}, ready=false, loading=false, busy=false;
@@ -23,7 +23,7 @@ for(const kind of ['areas','people']){
 function render(){
  $('date').textContent=state.date.replaceAll('-','.');
  $('areaCount').textContent=state.areas.length;$('peopleCount').textContent=state.people.length;
- for(const kind of ['areas','people']){$(kind+'List').replaceChildren(...state[kind].map(x=>{
+ for(const kind of ['areas','people']){$(kind+'List').replaceChildren(...sortDisplay(state[kind]).map(x=>{
  const li=document.createElement('li'),label=document.createElement('span'),button=document.createElement('button');
  label.textContent=x.name+(x.category?'':' · 소속 지정 필요');
  const choices=categoryButtons(kind,x.category,value=>{if(value!==x.category)changeCategory(kind,x,value);},x.name+' 소속');
@@ -34,14 +34,14 @@ function render(){
  $('summary').textContent=`ON ${state.areas.filter(x=>x.enabled!==false).length}개 구역 · ${state.people.filter(x=>x.enabled!==false).length}명 참여`;
  $('assignments').replaceChildren();
  if(!result.rows.length&&!result.unassigned.length){const p=document.createElement('p');p.className='empty';p.textContent=ready?'구역과 인원을 추가하면 오늘의 배정이 나타나요.'+(result.unassigned.length?' 미배정 인원: '+result.unassigned.map(x=>x.person.name).join(', '):''):'공유 명단을 연결하면 배정이 나타나요.';$('assignments').append(p);return;}
- groupAssignments(result.rows).forEach(({name,people,unfilled})=>{
+ sortDisplay(groupAssignments(result.rows)).forEach(({name,people,unfilled})=>{
  const card=document.createElement('article');card.className='assignment';
  const h=document.createElement('h3');h.textContent=name;card.append(h);
- for(const person of people){const t=document.createElement('span');t.className='tag';t.textContent=person.name+' ('+person.category+')';card.append(t);}
+ for(const person of sortDisplay(people)){const t=document.createElement('span');t.className='tag';t.textContent=person.name+' ('+person.category+')';card.append(t);}
  if(unfilled.length){const t=document.createElement('p');t.className='unassigned';t.textContent=(people.length?'일부 미배정':'미배정')+' · '+unfilled.map(x=>(x.area.category||'미지정')+': '+x.reason).join(' / ');card.append(t);}
  $('assignments').append(card);
  });
- if(result.unassigned.length){const card=document.createElement('article');card.className='assignment pass-card';const h=document.createElement('h3');h.textContent='통과 (자동)';card.append(h);for(const {person,reason} of result.unassigned){const p=document.createElement('p');p.className='pass-person';p.textContent=person.name+(person.category?' ('+person.category+')':'')+' · '+reason;card.append(p);}$('assignments').append(card);}
+ if(result.unassigned.length){const card=document.createElement('article');card.className='assignment pass-card';const h=document.createElement('h3');h.textContent='통과 (자동)';card.append(h);for(const {person,reason} of sortPassDisplay(result.unassigned)){const p=document.createElement('p');p.className='pass-person';p.textContent=person.name+(person.category?' ('+person.category+')':'')+' · '+reason;card.append(p);}$('assignments').append(card);}
 }
 function enable(){document.querySelectorAll('form button,form input,.category-choice,.toggle-item,.delete-item,#undoDelete').forEach(x=>x.disabled=!ready||busy);}
 async function sync(showError=true){if(loading||!API_URL)return;loading=true;$('refresh').disabled=true;try{const data=await read();if(!Array.isArray(data.areas)||!Array.isArray(data.people)||!/^\d{4}-\d{2}-\d{2}$/.test(data.date))throw new Error('공유 데이터 형식이 올바르지 않아요.');state=data;ready=true;$('connection').textContent='● 공유 명단 연결됨';render();if(showError&&!busy)notice();}catch(e){ready=false;$('connection').textContent='연결 끊김 · 이전 명단';if(showError)notice(e.message);}finally{loading=false;$('refresh').disabled=false;enable();}}

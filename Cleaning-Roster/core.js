@@ -32,3 +32,13 @@ export function groupAssignments(rows) {
  }
  return [...groups.values()];
 }
+
+// Display-only copies: never mutate canonical roster or assignment order.
+const koreanDisplayOrder=new Intl.Collator('ko-KR',{usage:'sort',sensitivity:'variant',numeric:true});
+export function compareDisplay(a,b){
+ return koreanDisplayOrder.compare(normalizeName(a.name),normalizeName(b.name))
+  || koreanDisplayOrder.compare(a.category||'',b.category||'')
+  || (String(a.id||'')<String(b.id||'')?-1:String(a.id||'')>String(b.id||'')?1:0);
+}
+export const sortDisplay=list=>[...list].sort(compareDisplay);
+export const sortPassDisplay=list=>[...list].sort((a,b)=>compareDisplay(a.person,b.person));
