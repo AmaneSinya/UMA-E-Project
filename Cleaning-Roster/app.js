@@ -1,5 +1,5 @@
-import {API_URL} from './config.js?v=20261117-merged1';
-import {assign,groupAssignments,normalizeName,koreaDate} from './core.js?v=20261117-merged1';
+import {API_URL} from './config.js?v=20261117-compact1';
+import {assign,groupAssignments,normalizeName,koreaDate} from './core.js?v=20261117-compact1';
 const $=id=>document.getElementById(id);
 let undo=null;
 let state={areas:[],people:[],date:koreaDate()}, ready=false, loading=false, busy=false;
@@ -34,13 +34,9 @@ function render(){
  $('summary').textContent=`${state.areas.length}개 구역 · ${state.people.length}명 참여`;
  $('assignments').replaceChildren();
  if(!state.areas.length){const p=document.createElement('p');p.className='empty';p.textContent=ready?'구역과 인원을 추가하면 오늘의 배정이 나타나요.'+(result.unassigned.length?' 미배정 인원: '+result.unassigned.map(x=>x.person.name).join(', '):''):'공유 명단을 연결하면 배정이 나타나요.';$('assignments').append(p);return;}
- groupAssignments(result.rows).forEach(({name,areas,people,unfilled},i)=>{
+ groupAssignments(result.rows).forEach(({name,people,unfilled})=>{
  const card=document.createElement('article');card.className='assignment';
- const n=document.createElement('span');n.className='number';n.textContent='AREA '+String(i+1).padStart(2,'0');
- const h=document.createElement('h3');h.textContent=name;card.append(n,h);
- const meta=document.createElement('p');meta.className='group-meta';
- const categories=[...new Set(areas.map(a=>a.category||'미지정'))];
- meta.textContent=categories.join(' · ')+(areas.length>1?' · '+areas.length+'개 구역 합산':'');card.append(meta);
+ const h=document.createElement('h3');h.textContent=name;card.append(h);
  for(const person of people){const t=document.createElement('span');t.className='tag';t.textContent=person.name+' ('+person.category+')';card.append(t);}
  if(unfilled.length){const t=document.createElement('p');t.className='unassigned';t.textContent=(people.length?'일부 미배정':'미배정')+' · '+unfilled.map(x=>(x.area.category||'미지정')+': '+x.reason).join(' / ');card.append(t);}
  $('assignments').append(card);
