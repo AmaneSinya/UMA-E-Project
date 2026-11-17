@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker,{normalize} from '../cloudflare/worker.js';
+const url='https://example.com/api/roster';
+test('worker validates names and controls',()=>{assert.equal(normalize('  홍  길동 '),'홍 길동');for(const x of ['',null,'x'.repeat(41),'a\u200bb'])assert.throws(()=>normalize(x));});
+test('CORS preflight allows GitHub origin',async()=>{const r=await worker.fetch(new Request(url,{method:'OPTIONS',headers:{Origin:'https://amanesinya.github.io'}}),{});assert.equal(r.status,204);assert.equal(r.headers.get('Access-Control-Allow-Origin'),'https://amanesinya.github.io');});
+test('foreign browser origin rejected',async()=>{assert.equal((await worker.fetch(new Request(url,{headers:{Origin:'https://evil.test'}}),{})).status,403);});
+test('database quota failure is visible and never acknowledged as saved',async()=>{const r=await worker.fetch(new Request(url),{DB:{prepare(){throw Error('quota');}}});assert.equal(r.status,503);assert.match((await r.json()).error,/무료 사용량/);});
+test('malformed posts rejected before database access',async()=>{for(const body of ['{}','{"kind":"admin","name":"test"}','{"kind":"areas","name":""}']){assert.equal((await worker.fetch(new Request(url,{method:'POST',headers:{'Content-Type':'application/json'},body}),{})).status,400);}});
+test('oversized payload rejected',async()=>{assert.equal((await worker.fetch(new Request(url,{method:'POST',headers:{'Content-Type':'application/json'},body:'x'.repeat(1025)}),{})).status,413);});
