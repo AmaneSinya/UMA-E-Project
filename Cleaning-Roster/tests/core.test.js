@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {assign,koreaDate,normalizeName} from '../core.js';
+const areas=Array.from({length:3},(_,i)=>({id:'a'+i,name:'구역'+i}));const people=Array.from({length:10},(_,i)=>({id:'p'+i,name:'사람'+i}));
+test('deterministic regardless of insertion order',()=>{assert.deepEqual(assign(areas,people,'2026-11-17'),assign([...areas].reverse(),[...people].reverse(),'2026-11-17'));});
+test('everyone assigned once; loads differ by at most one',()=>{const {rows}=assign(areas,people,'2026-11-17');assert.equal(new Set(rows.flatMap(r=>r.people.map(p=>p.id))).size,10);const loads=rows.map(r=>r.people.length);assert.equal(Math.max(...loads)-Math.min(...loads),1);});
+test('fewer people leave areas empty',()=>{assert.equal(assign(areas,people.slice(0,1),'2026-11-17').rows.filter(r=>!r.people.length).length,2);});
+test('empty lists safe',()=>{assert.deepEqual(assign([],people,'2026-11-17').rows,[]);assert.ok(assign(areas,[],'2026-11-17').rows.every(r=>!r.people.length));});
+test('day and list affect seed',()=>{const original=assign(areas,people,'2026-11-17');assert.notEqual(original.seed,assign(areas,people,'2026-11-18').seed);assert.notEqual(original.seed,assign(areas,people.slice(1),'2026-11-17').seed);});
+test('Korean midnight',()=>{assert.equal(koreaDate(new Date('2026-11-17T14:59:59Z')),'2026-11-17');assert.equal(koreaDate(new Date('2026-11-17T15:00:00Z')),'2026-11-18');});
+test('normalization',()=>assert.equal(normalizeName('  홍  길동  '),'홍 길동'));
