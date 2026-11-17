@@ -21,3 +21,14 @@ export function assign(areas,people,date) {
  for(const person of remaining){const eligible=ordered.filter(x=>x.category==='All'||x.category===person.category).sort((x,y)=>assigned.get(x.id).length-assigned.get(y.id).length);if(eligible.length)assigned.get(eligible[0].id).push(person);else unassigned.push({person,reason:'해당 소속에 배정 가능한 구역 없음'});}
  return {seed,unassigned,rows:a.map(area=>({area,people:assigned.get(area.id),reason:!area.category?'소속 미지정':assigned.get(area.id).length?'':'조건에 맞는 인원 부족'}))};
 }
+// Presentation only: preserve original assignment slots and identities.
+export function groupAssignments(rows) {
+ const groups=new Map();
+ for(const row of rows){
+  const key=normalizeName(row.area.name);
+  if(!groups.has(key))groups.set(key,{name:key,areas:[],people:[],unfilled:[]});
+  const group=groups.get(key);group.areas.push(row.area);group.people.push(...row.people);
+  if(!row.people.length)group.unfilled.push({area:row.area,reason:row.reason});
+ }
+ return [...groups.values()];
+}
