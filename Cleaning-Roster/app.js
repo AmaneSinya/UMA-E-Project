@@ -1,4 +1,4 @@
-import {API_URL} from './config.js';
+import {API_URL} from './config.js?v=20261117-cf1';
 import {assign,normalizeName,koreaDate} from './core.js';
 const $=id=>document.getElementById(id);
 let state={areas:[],people:[],date:koreaDate()}, ready=false, loading=false, busy=false;
