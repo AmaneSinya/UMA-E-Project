@@ -7,11 +7,17 @@ function random(seed) { return () => { seed+=0x6D2B79F5; let t=Math.imul(seed^se
 const sort = list => [...list].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
 function shuffle(list,rng) { const a=[...list]; for(let i=a.length-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 export function assign(areas,people,date) {
- const a=sort(areas), p=sort(people);
- const seed=hash(JSON.stringify(['cleaning-v1',date,a,p]));
- const rng=random(seed), shuffledAreas=shuffle(a,rng), shuffledPeople=shuffle(p,rng);
- const assigned=new Map(a.map(x=>[x.id,[]]));
- // Every person receives one area. Excess areas are visibly unassigned.
- shuffledPeople.forEach((person,i)=>{if(a.length) assigned.get(shuffledAreas[i%a.length].id).push(person);});
- return {seed,rows:a.map(area=>({area,people:assigned.get(area.id)}))};
+ const canonical=x=>({id:x.id,name:x.name,category:x.category||null});
+ const a=sort(areas.map(canonical)),p=sort(people.map(canonical));
+ const seed=hash(JSON.stringify(['cleaning-v2',date,a,p])),rng=random(seed);
+ const assigned=new Map(a.map(x=>[x.id,[]])),remaining=shuffle(p.filter(x=>['4생','7생'].includes(x.category)),rng);
+ const ordered=shuffle(a.filter(x=>['4생','7생','All'].includes(x.category)),rng);
+ // Cover constrained areas first: assigning their sole eligible people to All would leave avoidable gaps.
+ for(const area of [...ordered.filter(x=>x.category!=='All'),...ordered.filter(x=>x.category==='All')]){
+  const i=remaining.findIndex(person=>area.category==='All'||person.category===area.category);
+  if(i>=0)assigned.get(area.id).push(remaining.splice(i,1)[0]);
+ }
+ const unassigned=p.filter(x=>!['4생','7생'].includes(x.category)).map(person=>({person,reason:'소속 미지정'}));
+ for(const person of remaining){const eligible=ordered.filter(x=>x.category==='All'||x.category===person.category).sort((x,y)=>assigned.get(x.id).length-assigned.get(y.id).length);if(eligible.length)assigned.get(eligible[0].id).push(person);else unassigned.push({person,reason:'해당 소속에 배정 가능한 구역 없음'});}
+ return {seed,unassigned,rows:a.map(area=>({area,people:assigned.get(area.id),reason:!area.category?'소속 미지정':assigned.get(area.id).length?'':'조건에 맞는 인원 부족'}))};
 }
