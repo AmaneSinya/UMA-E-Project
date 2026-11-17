@@ -1,0 +1,6 @@
+{
+ "name": "cleaning-roster-api",
+ "main": "worker.js",
+ "compatibility_date": "2026-11-01",
+ "d1_databases": [{"binding":"DB","database_name":"cleaning-roster","database_id":"REPLACE_AFTER_CREATION","migrations_dir":"migrations"}]
+}
