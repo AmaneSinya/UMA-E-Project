@@ -1,5 +1,6 @@
-import {API_URL} from './config.js?v=20261117-sort1';
-import {assign,groupAssignments,normalizeName,koreaDate,sortDisplay,sortPassDisplay} from './core.js?v=20261117-sort1';
+import {renderImages,canShareFiles} from './share-image.js?v=20261118-share1';
+import {API_URL} from './config.js?v=20261118-share1';
+import {assign,groupAssignments,normalizeName,koreaDate,sortDisplay,sortPassDisplay} from './core.js?v=20261118-share1';
 const $=id=>document.getElementById(id);
 let undo=null;
 let state={areas:[],people:[],date:koreaDate()}, ready=false, loading=false, busy=false;
@@ -43,7 +44,7 @@ function render(){
  });
  if(result.unassigned.length){const card=document.createElement('article');card.className='assignment pass-card';const h=document.createElement('h3');h.textContent='통과 (자동)';card.append(h);for(const {person,reason} of sortPassDisplay(result.unassigned)){const p=document.createElement('p');p.className='pass-person';p.textContent=person.name+(person.category?' ('+person.category+')':'')+' · '+reason;card.append(p);}$('assignments').append(card);}
 }
-function enable(){document.querySelectorAll('form button,form input,.category-choice,.toggle-item,.delete-item,#undoDelete').forEach(x=>x.disabled=!ready||busy);}
+function enable(){ $('prepareImage').disabled=!ready||busy; document.querySelectorAll('form button,form input,.category-choice,.toggle-item,.delete-item,#undoDelete').forEach(x=>x.disabled=!ready||busy);}
 async function sync(showError=true){if(loading||!API_URL)return;loading=true;$('refresh').disabled=true;try{const data=await read();if(!Array.isArray(data.areas)||!Array.isArray(data.people)||!/^\d{4}-\d{2}-\d{2}$/.test(data.date))throw new Error('공유 데이터 형식이 올바르지 않아요.');state=data;ready=true;$('connection').textContent='● 공유 명단 연결됨';render();if(showError&&!busy)notice();}catch(e){ready=false;$('connection').textContent='연결 끊김 · 이전 명단';if(showError)notice(e.message);}finally{loading=false;$('refresh').disabled=false;enable();}}
 async function removeItem(kind,item){
  if(busy||!ready)return;
@@ -69,3 +70,33 @@ for(const [kind,inputId] of [['areas','areaInput'],['people','personInput']]){
 $('refresh').addEventListener('click',()=>sync());
 if(!API_URL){$('connection').textContent='공유 저장소 설정 대기';notice('아직 공유 저장소가 연결되지 않았어요. 서버 설정을 완료하면 함께 사용할 수 있어요.');}else{sync();setInterval(()=>{if(!document.hidden&&!busy)sync(false);},10000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync();});}
 render();enable();
+
+let imageFiles=[],imageUrls=[],imagePreparing=false;
+const shareStatus=text=>{$('shareStatus').textContent=text;};
+function clearImagePreview(){imageUrls.forEach(url=>URL.revokeObjectURL(url));imageUrls=[];imageFiles=[];$('imagePreview').replaceChildren();}
+$('prepareImage').addEventListener('click',async()=>{
+ if(!ready||busy||imagePreparing)return;
+ imagePreparing=true;clearImagePreview();$('shareImage').disabled=true;shareStatus('배정 이미지를 만드는 중이에요…');$('shareDialog').showModal();
+ // Capture a fixed roster, even if a background refresh arrives during rendering.
+ const snapshot=structuredClone(state);
+ try{
+  const files=await renderImages(snapshot);
+  if(!$('shareDialog').open)return;
+  imageFiles=files;
+  for(const [i,file] of files.entries()){
+   const url=URL.createObjectURL(file);imageUrls.push(url);const figure=document.createElement('figure'),img=document.createElement('img'),save=document.createElement('a');
+   img.src=url;img.alt=`${snapshot.date} 청소 배정 ${i+1}/${files.length}쪽`;save.href=url;save.download=file.name;save.textContent=`이미지 ${i+1} 저장`;save.className='secondary image-save';figure.append(img,save);$('imagePreview').append(figure);
+  }
+  const supported=canShareFiles(navigator,files);$('shareImage').disabled=!supported;
+  shareStatus(supported?'공유 버튼을 누른 뒤 기기 공유창에서 카카오톡과 단톡방을 직접 선택하세요. 카카오톡 표시 여부는 기기·앱에 따라 달라요.':'이 브라우저는 이미지 파일 공유를 지원하지 않아요. 이미지를 저장한 뒤 카카오톡 단톡방에서 사진으로 첨부하세요.');
+ }catch(e){shareStatus(e.message||'이미지를 만들지 못했어요. 다시 시도해주세요.');}finally{imagePreparing=false;}
+});
+$('closeShare').addEventListener('click',()=>$('shareDialog').close());
+$('shareDialog').addEventListener('close',()=>{clearImagePreview();$('shareImage').disabled=true;});
+$('shareImage').addEventListener('click',async()=>{
+ if(!canShareFiles(navigator,imageFiles))return;
+ $('shareImage').disabled=true;
+ try{await navigator.share({files:imageFiles});shareStatus('기기 공유창으로 이미지를 전달했어요. 실제 전송 여부는 선택한 카카오톡 채팅방에서 확인해주세요.');}
+ catch(e){shareStatus(e.name==='AbortError'?'공유를 취소했어요. 다시 공유하거나 이미지를 저장할 수 있어요.':'공유창을 열지 못했어요. 이미지를 저장한 뒤 카카오톡에 사진으로 첨부해주세요.');}
+ finally{$('shareImage').disabled=!canShareFiles(navigator,imageFiles);}
+});

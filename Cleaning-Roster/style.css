@@ -10,3 +10,5 @@ select{min-width:82px;border:1px solid #dfe6da;border-radius:10px;padding:10px;b
 .assignment .unassigned{line-height:1.6;overflow-wrap:anywhere}.assignment .tag{max-width:100%;box-sizing:border-box}
 
 .toggle-item{background:#28674d;color:white;min-width:62px}.toggle-item[aria-checked="false"]{background:#e7e9e5;color:#62695f}.is-off>span{color:#92988d}.pass-card{border:1px dashed #9aaa91;background:#f9faf5}.pass-person{font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+
+.board-actions{display:flex;gap:8px;flex-wrap:wrap}#shareDialog{border:1px solid #dfe6da;border-radius:18px;padding:24px;max-width:680px;width:calc(100% - 28px);max-height:90dvh;color:#213d33;background:#fff}#shareDialog::backdrop{background:#102b2266}#shareDialog p{font-size:14px;line-height:1.7}#imagePreview figure{margin:20px 0}#imagePreview img{display:block;width:100%;height:auto;border:1px solid #e1e6db;border-radius:8px}.image-save{display:inline-block;padding:12px;margin-top:8px;border-radius:8px;text-decoration:none}#shareStatus{min-height:48px}@media(max-width:680px){.board-actions{width:100%}.board-actions button{flex:1}#shareDialog{padding:16px}}
