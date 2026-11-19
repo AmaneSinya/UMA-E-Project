@@ -1,4 +1,4 @@
-import {assign,groupAssignments,sortDisplay,sortPassDisplay} from './core.js?v=20261118-share1';
+import {assign,groupAssignments,sortDisplay,sortPassDisplay} from './core.js?v=20261119-fix1';
 
 // Snapshot-only presentation. Does not write to the shared roster or change the seed.
 export function imageSections(snapshot){
@@ -47,3 +47,15 @@ export async function renderImages(snapshot){
  return files;
 }
 export function canShareFiles(nav,files){try{return !!(files.length&&nav.share&&nav.canShare&&nav.canShare({files}));}catch{return false;}}
+
+
+export function rosterText(snapshot){
+ const model=imageSections(snapshot);
+ return [`오늘의 청소 당번 · ${model.date} (한국시간)`, ...model.sections.map(s=>`\n[${s.title}]\n${s.lines.join('\n')}`), `\n생성 시점의 배정 · 시드 ${model.seed}`].join('\n');
+}
+export function shareFailureMessage(error){
+ if(error?.name==='AbortError')return '공유가 취소됐거나 받을 앱을 찾지 못했어요. 아래 이미지 저장 또는 배정표 복사로 전달할 수 있어요.';
+ if(error?.name==='NotAllowedError')return '브라우저가 파일 공유를 허용하지 않았어요. Chrome에서 사이트를 직접 열어 다시 누르거나, 이미지 저장 또는 배정표 복사를 이용해주세요.';
+ if(error?.name==='InvalidStateError')return '다른 공유창이 열려 있을 수 있어요. 먼저 닫고 다시 시도해주세요.';
+ return '파일 공유를 완료하지 못했어요. 한 장씩 공유하거나 이미지를 저장해 카카오톡에서 사진으로 첨부해주세요. 배정표 복사도 사용할 수 있어요.';
+}
