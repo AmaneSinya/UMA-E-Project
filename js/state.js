@@ -17,10 +17,12 @@
     [1078, [44]], // Yamanin Zephyr: fixed story
     [1079, [54]], // Furioso: senior Diolite Kinen canceled
     [1084, [35, 36]], // Tanino Gimlet: fixed story
+    [1090, [46]], // Verxina: Classic only: post-Shuka Sho story blocks late-Nov racing
     [1093, [42]], // K.S. Miracle: classic Sprinters Stakes canceled
     [1103, [31, 48]], // Royce and Royce: fixed story
     [1104, [46]], // Katsuragi Ace: fixed story
     [1109, [36]], // Rhein Kraft: a fixed story event disables racing
+    [1114, [46]], // Buena Vista: Classic only: post-Shuka Sho story blocks late-Nov racing
     [1115, [29, 30, 67]], // Orfevre: fixed story
     [1117, [48]], // Win Variation: after clearing the Classic Japan Cup goal
     [1124, [24]], // Bubble Gum Fellow: after clearing the Asahi Hai FS goal
