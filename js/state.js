@@ -102,10 +102,38 @@
     return Array.isArray(goal) ? goal : [goal];
   }
 
-  function goalRaceName(state, goal, goalIndex) {
+  // Fuji Kiseki chooses a spring route once; the autumn goal follows it.
+  // Keep the primary array order unchanged for existing shared links.
+  const FUJI_KISEKI_CARD_IDS = new Set([100501, 100502, 100503]);
+  const FUJI_SPRING_GOAL = 4;
+  const FUJI_AUTUMN_GOAL = 5;
+  const FUJI_AUTUMN_BY_SPRING = new Map([
+    ["NHK 마일컵", "마일 챔피언십"],
+    ["도쿄 우준 (일본 더비)", "국화상"],
+  ]);
+
+  function isFujiAutumnGoal(character, goalIndex) {
+    return FUJI_KISEKI_CARD_IDS.has(character.char_id) && goalIndex === FUJI_AUTUMN_GOAL;
+  }
+
+  function selectableGoalOptions(character, goalIndex) {
+    if (!character || isFujiAutumnGoal(character, goalIndex)) return [];
+    const goal = character.target_races[goalIndex];
+    return Array.isArray(goal) ? goal : [];
+  }
+
+  function choiceRaceName(state, goal, goalIndex) {
     const options = goalOptions(goal);
     const pick = state.goalChoices[goalIndex];
     return options[pick >= 1 && pick < options.length ? pick : 0];
+  }
+
+  function goalRaceName(state, character, goal, goalIndex) {
+    if (isFujiAutumnGoal(character, goalIndex)) {
+      const spring = choiceRaceName(state, character.target_races[FUJI_SPRING_GOAL], FUJI_SPRING_GOAL);
+      return FUJI_AUTUMN_BY_SPRING.get(spring) || goalOptions(goal)[0];
+    }
+    return choiceRaceName(state, goal, goalIndex);
   }
 
   // Places each target race at the earliest matching slot, walking the
@@ -120,7 +148,7 @@
 
     let cursor = 0;
     character.target_races.forEach((goal, goalIndex) => {
-      const raceName = goalRaceName(state, goal, goalIndex);
+      const raceName = goalRaceName(state, character, goal, goalIndex);
       const options = (state.raceSlotOptions.get(raceName) || [])
         .map((key) => state.slotIndex.get(key))
         .filter((idx) => idx !== undefined)
@@ -141,9 +169,8 @@
   function setGoalChoice(state, goalIndex, optionIndex) {
     const character = getCharacter(state, state.selectedCharId);
     if (!character) return false;
-    const goal = character.target_races[goalIndex];
-    if (!Array.isArray(goal)) return false;
-    if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= goal.length) return false;
+    const options = selectableGoalOptions(character, goalIndex);
+    if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= options.length) return false;
     if (optionIndex === 0) delete state.goalChoices[goalIndex];
     else state.goalChoices[goalIndex] = optionIndex;
     autoAssignTargetRaces(state, character);
@@ -195,6 +222,7 @@
     autoFilterDefaults,
     autoAssignTargetRaces,
     goalOptions,
+    selectableGoalOptions,
     setGoalChoice,
     selectCharacter,
     setManualSlot,

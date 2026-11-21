@@ -226,10 +226,8 @@
         // Selectable goal (in-game choice of races): offer a swap button that
         // cycles through the options and re-places the goal races.
         const character = S.getCharacter(state, state.selectedCharId);
-        const goal = character && entry.goalIndex !== undefined
-          ? character.target_races[entry.goalIndex]
-          : null;
-        if (Array.isArray(goal)) {
+        const goal = S.selectableGoalOptions(character, entry.goalIndex);
+        if (goal.length > 1) {
           const current = state.goalChoices[entry.goalIndex] || 0;
           const next = (current + 1) % goal.length;
           const swap = document.createElement("button");
