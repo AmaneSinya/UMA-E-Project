@@ -11,11 +11,36 @@
   // Story turns unavailable for racing in the character-objective calendar
   // simulated here (not global track closures). Numbers are 1-based career turns.
   const STORY_RACE_BLOCKS = new Map([
+    [1044, [36]], // Sweep Tosho: fixed story
     [1062, [70]], // Matikanetannhauser: senior Japan Cup canceled
+    [1065, [66]], // Daitaku Helios: fixed story
+    [1078, [44]], // Yamanin Zephyr: fixed story
     [1079, [54]], // Furioso: senior Diolite Kinen canceled
+    [1084, [35, 36]], // Tanino Gimlet: fixed story
     [1093, [42]], // K.S. Miracle: classic Sprinters Stakes canceled
+    [1103, [31, 48]], // Royce and Royce: fixed story
+    [1104, [46]], // Katsuragi Ace: fixed story
     [1109, [36]], // Rhein Kraft: a fixed story event disables racing
+    [1115, [29, 30, 67]], // Orfevre: fixed story
+    [1117, [48]], // Win Variation: after clearing the Classic Japan Cup goal
+    [1124, [24]], // Bubble Gum Fellow: after clearing the Asahi Hai FS goal
+    [1129, [23]], // Almond Eye: fixed story
+    [1130, [46]], // Lucky Lilac: fixed story
+    [1133, [36, 48]], // Chrono Genesis: fixed story
+    [1134, [31]], // Curren Bouquetdor: fixed story
   ]);
+
+  // The planner can preview all routes, but not every route is selected
+  // manually in the game; some depend on race results or a random draw.
+  function goalChoiceHint(character) {
+    switch (Math.floor((character?.char_id ?? 0) / 100)) {
+      case 1056: return "게임에서는 무작위로 결정됩니다. 여기서는 편성만 미리 볼 수 있습니다.";
+      case 1031:
+      case 1032:
+      case 1081: return "게임에서는 육성 조건에 따라 결정됩니다. 여기서는 편성만 미리 볼 수 있습니다.";
+      default: return "";
+    }
+  }
 
   function slotKey(tier, month, half) {
     return `${tier}_${month}_${half}`;
@@ -246,6 +271,7 @@
     autoAssignTargetRaces,
     goalOptions,
     selectableGoalOptions,
+    goalChoiceHint,
     setGoalChoice,
     selectCharacter,
     isRaceSlotAllowed,

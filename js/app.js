@@ -244,8 +244,13 @@
           swap.type = "button";
           swap.className = "slot-choice-btn";
           swap.textContent = "⇄";
-          swap.title = `선택형 목표 (${goal.join(" / ")})\n클릭하여 변경 → ${goal[next]}`;
-          swap.setAttribute("aria-label", `목표 레이스 변경: ${goal[next]}(으)로 전환`);
+          const hint = S.goalChoiceHint(character);
+          swap.title = hint
+            ? `${hint}\n다음 편성 보기 → ${goal[next]}`
+            : `선택형 목표 (${goal.join(" / ")})\n클릭하여 변경 → ${goal[next]}`;
+          swap.setAttribute("aria-label", hint
+            ? `${hint} 다음 편성: ${goal[next]}`
+            : `목표 레이스 변경: ${goal[next]}(으)로 전환`);
           swap.addEventListener("click", (e) => {
             e.stopPropagation();
             S.setGoalChoice(state, entry.goalIndex, next);

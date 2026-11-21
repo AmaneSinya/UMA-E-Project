@@ -60,3 +60,33 @@ test("blocked turns reject stale shared picks, automatic fill and factor or conf
   assert.equal(O.fillG1MaxStable(s).addedCount, 1);
   assert.equal(s.calendar[slot].raceName, race);
 });
+
+test("additional confirmed race blocks never replace an actual goal", () => {
+  const byCharacter = {
+    1044: [36], 1065: [66], 1078: [44], 1084: [35, 36], 1103: [31, 48],
+    1104: [46], 1115: [29, 30, 67], 1117: [48], 1124: [24], 1129: [23],
+    1130: [46], 1133: [36, 48], 1134: [31],
+  };
+  const s = S.createState(UMA_CHARACTERS, UMA_RACES);
+  for (const card of UMA_CHARACTERS) {
+    const turns = byCharacter[Math.floor(card.char_id / 100)];
+    if (!turns) continue;
+    S.selectCharacter(s, card.char_id);
+    assert.equal(Object.keys(s.calendar).length, card.target_races.length);
+    for (const t of turns) {
+      const slot = s.slots[t - 1].key;
+      assert.equal(s.blockedSlots.has(slot), true, card.name);
+      assert.equal(s.calendar[slot], undefined);
+      assert.equal([...s.raceSlotOptions.values()].some(keys => keys.includes(slot)), false);
+    }
+  }
+  S.selectCharacter(s, 114301); // race-only story turn is NOT a race block
+  assert.equal(s.blockedSlots.has(s.slots[54 - 1].key), false);
+});
+
+test("branch notes distinguish planning previews from in-game choices", () => {
+  const card = char_id => ({ char_id });
+  assert.match(S.goalChoiceHint(card(105601)), /무작위/);
+  for (const id of [103101, 103201, 108101]) assert.match(S.goalChoiceHint(card(id)), /조건/);
+  assert.equal(S.goalChoiceHint(card(100901)), "");
+});
