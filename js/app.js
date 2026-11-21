@@ -159,6 +159,7 @@
   }
 
   function openRacePicker(slot) {
+    if (state.blockedSlots.has(slot.key)) return;
     el.racePickerTitle.textContent = slot.label;
     el.racePickerGrid.innerHTML = "";
     const current = state.calendar[slot.key];
@@ -177,7 +178,8 @@
       el.racePickerGrid.appendChild(clearTile);
     }
 
-    const options = (slotToRaces.get(slot.key) || []).slice().sort();
+    const options = (slotToRaces.get(slot.key) || [])
+      .filter((name) => S.isRaceSlotAllowed(state, slot.key, name)).sort();
     options.forEach((name) => {
       const tile = document.createElement("button");
       tile.type = "button";
@@ -209,14 +211,22 @@
     const entry = state.calendar[slot.key];
     // Locked (goal) slots are not interactive, so they stay as plain divs;
     // clickable slots become buttons for keyboard access.
-    const isLocked = !!(entry && entry.locked);
+    const isBlocked = state.blockedSlots.has(slot.key);
+    const isLocked = isBlocked || !!(entry && entry.locked);
     const div = document.createElement(isLocked ? "div" : "button");
     if (!isLocked) div.type = "button";
     div.className = "calendar-slot";
     if (slot.isSummer) div.className += " summer";
     if (entry) div.className += entry.locked ? " locked filled" : " filled";
 
-    if (entry) {
+    if (isBlocked) {
+      div.className += " locked";
+      div.title = "육성 스토리 진행으로 레이스 출전 불가";
+      const badge = document.createElement("div");
+      badge.className = "slot-badge";
+      badge.textContent = "출전 불가";
+      div.appendChild(badge);
+    } else if (entry) {
       if (entry.locked) {
         const badge = document.createElement("div");
         badge.className = "slot-badge";
@@ -259,7 +269,7 @@
       div.appendChild(label);
     }
 
-    if (!entry || !entry.locked) {
+    if (!isLocked) {
       div.addEventListener("click", () => openRacePicker(slot));
     }
     return div;
@@ -559,10 +569,8 @@
       // selectCharacter above)
       Object.entries(payload.cal || {}).forEach(([key, entry]) => {
         if (!entry || entry.locked || !entry.raceName) return;
-        if (!state.slotIndex.has(key) || state.calendar[key]) return;
-        if (!S.raceByName(state, entry.raceName)) return;
-        if (!(state.raceSlotOptions.get(entry.raceName) || []).includes(key)) return;
-        state.calendar[key] = { raceName: entry.raceName, locked: false, source: "manual" };
+        if (state.calendar[key]) return;
+        S.setManualSlot(state, key, entry.raceName);
       });
 
       const validFactorIds = new Set(
@@ -582,4 +590,3 @@
   }
   renderAll();
 })();
-

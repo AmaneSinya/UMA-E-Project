@@ -8,6 +8,15 @@
   const FILTER_KEYS = [...TERRAINS, ...DISTANCES];
   const SUMMER_MONTHS_HALVES = new Set(["7-상반기", "7-하반기", "8-상반기", "8-하반기"]);
 
+  // Story turns unavailable for racing in the character-objective calendar
+  // simulated here (not global track closures). Numbers are 1-based career turns.
+  const STORY_RACE_BLOCKS = new Map([
+    [1062, [70]], // Matikanetannhauser: senior Japan Cup canceled
+    [1079, [54]], // Furioso: senior Diolite Kinen canceled
+    [1093, [42]], // K.S. Miracle: classic Sprinters Stakes canceled
+    [1109, [36]], // Rhein Kraft: a fixed story event disables racing
+  ]);
+
   function slotKey(tier, month, half) {
     return `${tier}_${month}_${half}`;
   }
@@ -60,7 +69,9 @@
       races,
       slots,
       slotIndex,
+      allRaceSlotOptions: raceSlotOptions,
       raceSlotOptions,
+      blockedSlots: new Set(),
       raceIndex: new Map(races.map((r) => [r.name, r])),
       charIndex: new Map(characters.map((c) => [c.char_id, c])),
       selectedCharId: null,
@@ -177,10 +188,20 @@
     return true;
   }
 
+  function isRaceSlotAllowed(state, key, raceName) {
+    return state.slotIndex.has(key) && (state.raceSlotOptions.get(raceName) || []).includes(key);
+  }
+
   function selectCharacter(state, charId) {
     const character = getCharacter(state, charId);
     if (!character) return;
     state.selectedCharId = charId;
+    const baseId = Math.floor(charId / 100);
+    state.blockedSlots = new Set((STORY_RACE_BLOCKS.get(baseId) || []).map((t) => state.slots[t - 1].key));
+    state.raceSlotOptions = state.blockedSlots.size
+      ? new Map([...state.allRaceSlotOptions].map(([name, keys]) =>
+          [name, keys.filter((key) => !state.blockedSlots.has(key))]))
+      : state.allRaceSlotOptions;
     state.calendar = {};
     state.goalChoices = {};
     state.filters = autoFilterDefaults(character.aptitude);
@@ -188,6 +209,8 @@
   }
 
   function setManualSlot(state, key, raceName) {
+    if (!state.slotIndex.has(key) || state.blockedSlots.has(key)) return false;
+    if (raceName !== null && !isRaceSlotAllowed(state, key, raceName)) return false;
     const existing = state.calendar[key];
     if (existing && existing.locked) return false; // target race slots are fixed
     if (raceName === null) {
@@ -225,6 +248,7 @@
     selectableGoalOptions,
     setGoalChoice,
     selectCharacter,
+    isRaceSlotAllowed,
     setManualSlot,
     toggleFilter,
     plannedRaceNames,
