@@ -13,7 +13,7 @@ test('site: live list stays across KST midnight and offline reload; only a serve
  const nodes=new Map(), storage=new Map(), requests=[], RealDate=Date, originalInterval=setInterval;
  const el=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id);};
  let now=RealDate.parse('2026-11-19T14:59:50Z'),tick;
- const fixture={date:'2026-11-19',inspectionDate:'2026-11-19',areas:[{id:'a',name:'샘플 구역',category:'All',enabled:true}],people:[{id:'p',name:'샘플 인원',category:'4생',enabled:true,communications:true}]};
+ const fixture={date:'2026-11-19',inspectionDate:'2026-11-19',areas:[{id:'a',name:'샘플 구역',category:'All',enabled:true}],people:[{id:'p',name:'샘플 인원',category:'4생',enabled:false,communications:true}]};
  let reply=fixture, online=true, gate=null;
  globalThis.Date=class extends RealDate{constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}};
  globalThis.setInterval=fn=>{tick=fn;return 1;};
@@ -31,7 +31,8 @@ test('site: live list stays across KST midnight and offline reload; only a serve
   assert.equal(el('areaCount').textContent,1);
   assert.equal(el('peopleCount').textContent,1);
   assert.match(el('inspectionMeta').textContent,/2026\.11\.19 낮 12시/);
-  assert.equal(el('inspectionRanks').children.length,1);
+  assert.deepEqual(el('inspectionRanks').children.map(li=>li.textContent),['샘플 인원 (4생)']);
+  assert.match(el('summary').textContent,/0명 참여/);
   assert.equal(el('prepareImage').disabled,false);
   now+=20_000; reply={...fixture,date:'2026-11-20'};
   tick();await settle();

@@ -10,13 +10,19 @@ import worker,{rosterDates,inspectionOverride} from '../cloudflare/worker.js';
 const people=Array.from({length:6},(_,i)=>({id:'p'+i,name:'가명 '+i,category:i%2?'4생':'7생',enabled:true,communications:i<5}));
 const areas=[{id:'a',name:'예시',category:'All'}];
 const date='2026-11-29';
-test('inspection: distinct candidates only; ordered deterministically across input orders',()=>{
- const input=[...people,{id:'off',name:'제외',enabled:false,communications:true},{id:'legacy',name:'제외'}];
+test('inspection: all communications participants are ranked regardless of cleaning ON/OFF',()=>{
+ const input=[...people,{id:'off',name:'청소 제외',category:'4생',enabled:false,communications:true},{id:'legacy',name:'통신 미설정',enabled:true},{id:'off-noncomms',name:'통신 아님',enabled:false,communications:false}];
  const ranked=rankLineInspection(input,date);
- assert.equal(ranked.length,5);
- assert.deepEqual(new Set(ranked.map(p=>p.id)),new Set(['p0','p1','p2','p3','p4']));
+ assert.deepEqual(new Set(ranked.map(p=>p.id)),new Set(['p0','p1','p2','p3','p4','off']));
+ assert.equal(ranked.length,6);
  assert.deepEqual(ranked,rankLineInspection([...input].reverse(),date));
  assert.deepEqual(rankLineInspection([],date),[]);
+ const flipped=input.map(p=>({...p,enabled:!p.enabled}));
+ const draw=list=>inspectionResult({inspectionDate:date,people:list,inspectionSalt:'a'.repeat(32)});
+ assert.equal(draw(input).seed,draw(flipped).seed);
+ assert.deepEqual(draw(input).ranked.map(p=>p.id),draw(flipped).ranked.map(p=>p.id));
+ const cleaning=assign(areas,input,date);
+ assert.deepEqual(cleaning,assign(areas,input.filter(p=>p.id!=='off'),date));
 });
 test('inspection: distinct period keys produce separate draws; comms alone never affects cleaning',()=>{
  const before=koreaDate(new Date('2026-11-28T14:59:59Z')),after=koreaDate(new Date('2026-11-28T15:00:00Z'));
@@ -25,13 +31,14 @@ test('inspection: distinct period keys produce separate draws; comms alone never
  assert.deepEqual(assign(areas,people,date),assign(areas,people.map(p=>({...p,communications:!p.communications})),date));
 });
 test('inspection: old snapshots work and text and image use the identical rank',()=>{
- const snap={date,inspectionDate:'2026-11-28',areas,people};
+ const snap={date,inspectionDate:'2026-11-28',areas,people:people.map(p=>p.id==='p0'?{...p,enabled:false}:p)};
  assert.equal(validSnapshot(snap),true);
  assert.equal(validSnapshot({...snap,people:[{id:'old',name:'기존'}]}),true);
  assert.equal(validSnapshot({...snap,people:[{id:'bad',name:'이상',communications:'true'}]}),false);
- const lines=rankLineInspection(people,snap.inspectionDate).map((p,i)=>`${i+1}위 · ${p.name} (${p.category})`);
+ const lines=rankLineInspection(snap.people,snap.inspectionDate).map((p,i)=>`${i+1}위 · ${p.name} (${p.category})`);
  assert.deepEqual(imageSections(snap).sections.at(-1),{title:'선로점검 우선순위',lines:[inspectionLabel(inspectionResult(snap)),...lines]});
  assert.ok(rosterText(snap).includes(lines.join('\n')));
+ assert.ok(lines.some(line=>line.includes('가명 0 (7생)')));
 });
 test('inspection: migration preserves existing rows; POST/PATCH/GET persist flag only on people',async()=>{
  const sql=new DatabaseSync(':memory:');

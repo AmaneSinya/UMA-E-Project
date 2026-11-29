@@ -1,4 +1,4 @@
-import {renderImages,canShareFiles,rosterText,shareFailureMessage} from './share-image.js?v=20261129-reroll1';
+import {renderImages,canShareFiles,rosterText,shareFailureMessage} from './share-image.js?v=20261129-commsall1';
 
 export function initShareDialog({getSnapshot,isReady}){
  const $=id=>document.getElementById(id),dialog=$('shareDialog');

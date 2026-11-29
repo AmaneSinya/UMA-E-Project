@@ -8,7 +8,7 @@ const sort = list => [...list].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
 function shuffle(list,rng) { const a=[...list]; for(let i=a.length-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 // The inspection draw is independent of the cleaning draw and of display order.
 function lineInspectionDraw(people,date,salt) {
- const candidates=sort(people.filter(p=>p.communications===true&&p.enabled!==false));
+ const candidates=sort(people.filter(p=>p.communications===true));
  const seed=hash(JSON.stringify(['line-inspection-v1',date,candidates.map(p=>p.id),...(salt?[salt]:[])]));
  return {seed,ranked:shuffle(candidates,random(seed))};
 }

@@ -1,4 +1,4 @@
-import {assign,groupAssignments,sortDisplay,sortPassDisplay,inspectionResult,inspectionLabel} from './core.js?v=20261129-reroll1';
+import {assign,groupAssignments,sortDisplay,sortPassDisplay,inspectionResult,inspectionLabel} from './core.js?v=20261129-commsall1';
 
 // Snapshot-only presentation. Does not write to the shared roster or change the seed.
 export function imageSections(snapshot){
