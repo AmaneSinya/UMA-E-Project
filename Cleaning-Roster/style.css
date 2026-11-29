@@ -15,3 +15,20 @@ select{min-width:82px;border:1px solid #dfe6da;border-radius:10px;padding:10px;b
 
 
 #shareText{display:block;width:100%;resize:vertical;margin:8px 0 16px;padding:12px;border:1px solid #dfe6da;border-radius:8px;font:inherit;font-size:13px;line-height:1.6;color:#213d33;background:#fafbf7}.share-text-actions{margin:14px 0}#shareDialog label{font-size:12px;color:#657663}.image-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.image-actions button{margin-top:8px}
+
+/* Standalone communications flag and ranked inspection roster. */
+.communications-choice{background:#fff;color:#315948;border:1px solid #b9ccbe;border-radius:8px;padding:7px 10px;font-size:.82rem;white-space:nowrap;min-height:36px}
+.communications-choice[aria-pressed="true"]{background:#23654c;color:#fff;border-color:#23654c}
+.inspection-ranks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:8px 24px;padding-inline-start:1.6rem;margin-bottom:0}
+.inspection-ranks li::marker{color:#23654c;font-weight:800}
+.inspection-ranks li{padding:6px 4px;overflow-wrap:anywhere}
+.inspection-ranks:empty{display:none}
+.inspection-board{margin-top:18px}
+.inspection-board .empty{padding:8px 0;text-align:left}
+.inspection-ranks{padding-inline-start:2.15rem}
+.inspection-ranks li::marker{content:counter(list-item) "위 ";font-variant-numeric:tabular-nums}
+#peopleForm{grid-template-columns:minmax(0,1fr) auto auto}
+#peopleForm input{grid-column:1/-1}
+.communications-choice{min-height:44px}
+#peopleForm>button:last-child{white-space:nowrap}
+@media(max-width:380px){#peopleForm{gap:6px}#peopleForm>button:last-child{padding-inline:10px}}

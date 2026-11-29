@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {assign,koreaDate,rankLineInspection} from '../core.js';
+import {validSnapshot} from '../roster-client.js';
+import {imageSections,rosterText} from '../share-image.js';
+import worker from '../cloudflare/worker.js';
+
+const people=Array.from({length:6},(_,i)=>({id:'p'+i,name:'가명 '+i,category:i%2?'4생':'7생',enabled:true,communications:i<5}));
+const areas=[{id:'a',name:'예시',category:'All'}];
+const date='2026-11-29';
+test('inspection: distinct candidates only; ordered deterministically across input orders',()=>{
+ const input=[...people,{id:'off',name:'제외',enabled:false,communications:true},{id:'legacy',name:'제외'}];
+ const ranked=rankLineInspection(input,date);
+ assert.equal(ranked.length,5);
+ assert.deepEqual(new Set(ranked.map(p=>p.id)),new Set(['p0','p1','p2','p3','p4']));
+ assert.deepEqual(ranked,rankLineInspection([...input].reverse(),date));
+ assert.deepEqual(rankLineInspection([],date),[]);
+});
+test('inspection: Seoul midnight changes the draw date; comms alone never affects cleaning',()=>{
+ const before=koreaDate(new Date('2026-11-28T14:59:59Z')),after=koreaDate(new Date('2026-11-28T15:00:00Z'));
+ assert.deepEqual([before,after],['2026-11-28','2026-11-29']);
+ assert.notDeepEqual(rankLineInspection(people,before),rankLineInspection(people,after));
+ assert.deepEqual(assign(areas,people,date),assign(areas,people.map(p=>({...p,communications:!p.communications})),date));
+});
+test('inspection: old snapshots work and text and image use the identical rank',()=>{
+ const snap={date,areas,people};
+ assert.equal(validSnapshot(snap),true);
+ assert.equal(validSnapshot({...snap,people:[{id:'old',name:'기존'}]}),true);
+ assert.equal(validSnapshot({...snap,people:[{id:'bad',name:'이상',communications:'true'}]}),false);
+ const lines=rankLineInspection(people,date).map((p,i)=>`${i+1}위 · ${p.name} (${p.category})`);
+ assert.deepEqual(imageSections(snap).sections.at(-1),{title:'선로점검 우선순위',lines});
+ assert.ok(rosterText(snap).includes(lines.join('\n')));
+});
+test('inspection: migration preserves existing rows; POST/PATCH/GET persist flag only on people',async()=>{
+ const sql=new DatabaseSync(':memory:');
+ sql.exec(`CREATE TABLE roster_v2(id TEXT PRIMARY KEY,kind TEXT,name TEXT,category TEXT,enabled INTEGER DEFAULT 1,deleted_at TEXT);
+ INSERT INTO roster_v2(id,kind,name,category) VALUES('old','people','기존','7생'),('area','areas','구역','All');`);
+ sql.exec(readFileSync(new URL('../cloudflare/migrations/0005_communications.sql',import.meta.url),'utf8'));
+ const DB={prepare(q){const stmt=sql.prepare(q);let values=[];return {bind(...args){values=args;return this},run:()=>stmt.run(...values),first:()=>stmt.get(...values),all:()=>({results:stmt.all(...values)})}}};
+ const req=(method,body)=>worker.fetch(new Request('https://test.example/api/roster',{method,headers:{'Content-Type':'application/json'},body:body&&JSON.stringify(body)}),{DB});
+ const before=await (await req('GET')).json();
+ assert.equal(before.people[0].communications,false);
+ assert.equal('communications' in before.areas[0],false);
+ const id=crypto.randomUUID(),person={id,kind:'people',name:'가명'};
+ assert.equal((await req('POST',{...person,category:'4생',communications:true})).status,200);
+ assert.equal((await (await req('GET')).json()).people.find(p=>p.id===id).communications,true);
+ for(const invalid of [{...person,communications:'true'},{...person,communications:false,category:'7생'},{...person,communications:true,enabled:false},{...person,kind:'areas',communications:true}]) assert.equal((await req('PATCH',invalid)).status,400);
+ await req('PATCH',{...person,enabled:false});
+ await req('PATCH',{...person,category:'7생'});
+ assert.deepEqual((await (await req('GET')).json()).people.find(p=>p.id===id),{id,name:'가명',category:'7생',enabled:false,communications:true});
+ await req('DELETE',person);
+ assert.equal((await (await req('GET')).json()).people.some(p=>p.id===id),false);
+ await req('PATCH',{...person,restore:true});
+ assert.equal((await (await req('GET')).json()).people.find(p=>p.id===id).communications,true);
+ await req('PATCH',{...person,communications:false});
+ assert.equal((await (await req('GET')).json()).people.find(p=>p.id===id).communications,false);
+ const legacy={id:crypto.randomUUID(),kind:'people',name:'이전 탭',category:'4생'};
+ assert.equal((await req('POST',legacy)).status,200);
+ assert.equal((await (await req('GET')).json()).people.find(p=>p.id===legacy.id).communications,false);
+});

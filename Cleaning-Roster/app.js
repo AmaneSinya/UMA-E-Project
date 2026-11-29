@@ -1,7 +1,7 @@
-import {initShareDialog} from './share-dialog.js?v=20261119-fix1';
-import {validSnapshot,createRosterCache,createReadGate,rosterConnection} from './roster-client.js?v=20261119-fix1';
-import {API_URL} from './config.js?v=20261119-fix1';
-import {assign,groupAssignments,normalizeName,koreaDate,sortDisplay,sortPassDisplay} from './core.js?v=20261119-fix1';
+import {initShareDialog} from './share-dialog.js?v=20261129-line1';
+import {validSnapshot,createRosterCache,createReadGate,rosterConnection} from './roster-client.js?v=20261129-line1';
+import {API_URL} from './config.js?v=20261129-line1';
+import {assign,groupAssignments,normalizeName,koreaDate,sortDisplay,sortPassDisplay,rankLineInspection} from './core.js?v=20261129-line1';
 const $=id=>document.getElementById(id);
 let undo=null;
 const rosterCache=createRosterCache(()=>localStorage,'cleaning-roster:last-success:v1:'+API_URL), cachedRoster=rosterCache.load(),readGate=createReadGate();
@@ -25,14 +25,36 @@ function categoryButtons(kind,current,onSelect,label){
 for(const kind of ['areas','people']){
  const target=$(kind+'Category');target.replaceChildren(categoryButtons(kind,'',value=>{target.dataset.value=value;target.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.value===value)));},kind==='areas'?'새 구역 소속':'새 인원 소속'));
 }
+const communicationsButton=$('personCommunications');
+communicationsButton.addEventListener('click',()=>{
+ if(!ready||busy)return;
+ communicationsButton.setAttribute('aria-pressed',String(communicationsButton.getAttribute('aria-pressed')!=='true'));
+});
+function renderInspection(){
+ const list=$('inspectionRanks'),empty=$('inspectionEmpty');
+ const ranked=hasSnapshot?rankLineInspection(state.people,state.date):[];
+ list.replaceChildren(...ranked.map(person=>{
+  const li=document.createElement('li');li.textContent=person.name+(person.category?' ('+person.category+')':'');return li;
+ }));
+ empty.hidden=ranked.length>0;
+ empty.textContent=hasSnapshot?'현재 ON 상태인 통신 인원이 없어요.':'공유 명단 확인 중';
+}
 function render(){
+ renderInspection();
  $('date').textContent=hasSnapshot?state.date.replaceAll('-','.'):'확인 중';
  $('areaCount').textContent=hasSnapshot?state.areas.length:'—';$('peopleCount').textContent=hasSnapshot?state.people.length:'—';
  for(const kind of ['areas','people']){$(kind+'List').replaceChildren(...sortDisplay(state[kind]).map(x=>{
  const li=document.createElement('li'),label=document.createElement('span'),button=document.createElement('button');
  label.textContent=x.name+(x.category?'':' · 소속 지정 필요');
  const choices=categoryButtons(kind,x.category,value=>{if(value!==x.category)changeCategory(kind,x,value);},x.name+' 소속');
- button.type='button';button.className='delete-item';button.textContent='삭제';button.setAttribute('aria-label',x.name+' 삭제');button.disabled=!ready||busy;button.addEventListener('click',()=>removeItem(kind,x));const toggle=document.createElement('button');toggle.type='button';toggle.className='toggle-item';toggle.setAttribute('role','switch');toggle.setAttribute('aria-checked',String(x.enabled!==false));toggle.setAttribute('aria-label',x.name+' 배정 참여');toggle.textContent=x.enabled===false?'OFF':'ON';toggle.disabled=!ready||busy;toggle.addEventListener('click',()=>changeEnabled(kind,x));li.classList.toggle('is-off',x.enabled===false);li.append(label,toggle,choices,button);return li;}));}
+ button.type='button';button.className='delete-item';button.textContent='삭제';button.setAttribute('aria-label',x.name+' 삭제');button.disabled=!ready||busy;button.addEventListener('click',()=>removeItem(kind,x));const toggle=document.createElement('button');toggle.type='button';toggle.className='toggle-item';toggle.setAttribute('role','switch');toggle.setAttribute('aria-checked',String(x.enabled!==false));toggle.setAttribute('aria-label',x.name+' 배정 참여');toggle.textContent=x.enabled===false?'OFF':'ON';toggle.disabled=!ready||busy;toggle.addEventListener('click',()=>changeEnabled(kind,x));li.classList.toggle('is-off',x.enabled===false);li.append(label,toggle,choices);
+ if(kind==='people'){
+  const comm=document.createElement('button');comm.type='button';comm.className='communications-choice';
+  comm.textContent='통신';comm.setAttribute('aria-label',x.name+' 통신');
+  comm.setAttribute('aria-pressed',String(x.communications===true));comm.disabled=!ready||busy;
+  comm.addEventListener('click',()=>changeCommunications(x));li.append(comm);
+ }
+ li.append(button);return li;}));}
 
  if(!hasSnapshot){$('seed').textContent='서버 응답 대기';$('summary').textContent='공유 명단을 확인 중입니다. 아직 빈 명단으로 확인된 것이 아니에요.';const p=document.createElement('p');p.className='empty';p.textContent='명단을 불러오지 못하면 동기화를 눌러 다시 확인해주세요.';$('assignments').replaceChildren(p);return;}
  const result=assign(state.areas,state.people,state.date);
@@ -50,7 +72,7 @@ function render(){
  });
  if(result.unassigned.length){const card=document.createElement('article');card.className='assignment pass-card';const h=document.createElement('h3');h.textContent='통과 (자동)';card.append(h);for(const {person,reason} of sortPassDisplay(result.unassigned)){const p=document.createElement('p');p.className='pass-person';p.textContent=person.name+(person.category?' ('+person.category+')':'')+' · '+reason;card.append(p);}$('assignments').append(card);}
 }
-function enable(){ $('prepareImage').disabled=!ready||busy||state.date!==koreaDate(); document.querySelectorAll('form button,form input,.category-choice,.toggle-item,.delete-item,#undoDelete').forEach(x=>x.disabled=!ready||busy);}
+function enable(){ $('prepareImage').disabled=!ready||busy||state.date!==koreaDate(); document.querySelectorAll('form button,form input,.category-choice,.communications-choice,.toggle-item,.delete-item,#undoDelete').forEach(x=>x.disabled=!ready||busy);}
 async function sync(showError=true){
  if(loading||busy||!API_URL)return;const wasReady=ready;if(hasSnapshot&&state.date!==koreaDate()){ready=false;$('connection').textContent='날짜 변경 · 오늘 명단 확인 중';enable();}loading=true;const token=readGate.begin();$('refresh').disabled=true;
  try{const data=await read();if(!readGate.isCurrent(token))return;acceptSnapshot(data);render();if(ready&&(showError||!wasReady)&&!busy)notice();}
@@ -69,6 +91,14 @@ async function changeEnabled(kind,item){
  if(busy||!ready)return;busy=true;enable();const enabled=item.enabled===false;
  try{const data=await request('PATCH',{kind,id:item.id,name:item.name,enabled});if(data[kind].find(x=>x.id===item.id)?.enabled!==enabled)throw new Error('ON/OFF 변경을 확인하지 못했어요.');acceptSnapshot(data);notice('모든 사용자에게 '+(enabled?'ON':'OFF')+' 상태를 반영했어요.');}catch(e){notice(e.message);}finally{busy=false;render();enable();}
 }
+async function changeCommunications(item){
+ if(busy||!ready)return;busy=true;enable();const communications=item.communications!==true;
+ try{
+  const data=await request('PATCH',{kind:'people',id:item.id,name:item.name,communications});
+  if(data.people.find(p=>p.id===item.id)?.communications!==communications)throw new Error('통신 설정 변경을 확인하지 못했어요.');
+  acceptSnapshot(data);notice('통신 설정을 공유 명단에 반영했어요.');
+ }catch(e){notice(e.message);}finally{busy=false;render();enable();}
+}
 async function changeCategory(kind,item,category){
  if(busy||!ready)return;busy=true;enable();
  try{const data=await request('PATCH',{kind,id:item.id,name:item.name,category});if(data[kind].find(x=>x.id===item.id)?.category!==category)throw new Error('소속을 변경하지 못했어요. 같은 소속의 중복 이름인지 확인해주세요.');acceptSnapshot(data);notice('소속을 변경했어요. 배정에 반영됩니다.');}catch(e){notice(e.message);}finally{busy=false;render();enable();}
@@ -76,7 +106,7 @@ async function changeCategory(kind,item,category){
 $('undoDelete').addEventListener('click',async()=>{if(!undo||busy)return;busy=true;enable();try{const data=await request('PATCH',{id:undo.id,kind:undo.kind,name:undo.name,restore:true});if(!data[undo.kind].some(x=>x.id===undo.id))throw new Error('복원하지 못했어요. 같은 소속의 중복 인원 또는 목록 한도를 확인해주세요.');acceptSnapshot(data);undo=null;$('undoDelete').hidden=true;render();notice('삭제를 되돌렸어요.');}catch(e){notice(e.message);}finally{busy=false;enable();}});
 for(const [kind,inputId] of [['areas','areaInput'],['people','personInput']]){
  $(kind+'Form').addEventListener('submit',async e=>{e.preventDefault();if(busy||!ready)return;const input=$(inputId),name=normalizeName(input.value);if(!name)return;const category=$(kind+'Category').dataset.value;if(!category){notice('소속을 선택해주세요.');return;}if(kind==='people'&&state[kind].some(x=>x.name===name&&x.category===category)){notice('이미 등록된 이름이에요. 동명이인은 구분해서 입력해주세요.');return;}busy=true;enable();notice('공유 명단에 저장 중이에요…');
- try{const data=await request('POST',{kind,name,category,id:crypto.randomUUID()});acceptSnapshot(data);render();if(!data[kind].some(x=>x.name===name))throw new Error('저장을 확인하지 못했어요. 동기화 후 다시 확인해주세요.');input.value='';notice('모든 사용자의 공유 명단에 저장했어요.');
+ try{const id=crypto.randomUUID(),communications=communicationsButton.getAttribute('aria-pressed')==='true';const data=await request('POST',{kind,name,category,id,...(kind==='people'?{communications}:{})});acceptSnapshot(data);render();if(!data[kind].some(x=>x.id===id&&(kind!=='people'||x.communications===communications)))throw new Error('저장을 확인하지 못했어요. 동기화 후 다시 확인해주세요.');input.value='';if(kind==='people')communicationsButton.setAttribute('aria-pressed','false');notice('모든 사용자의 공유 명단에 저장했어요.');
  }catch(err){notice(err.message);}finally{busy=false;enable();input.focus();}});
 }
 $('refresh').addEventListener('click',()=>sync());
