@@ -11,6 +11,11 @@ const HALF_DAY_MS=12*60*60*1000;
 export function rosterDates(now=Date.now()) {
  return {date:koreanDateFormat.format(now),inspectionDate:koreanDateFormat.format(now-HALF_DAY_MS)};
 }
+// Optional dated override. It has no effect outside its inspection period.
+export function inspectionOverride(period,setting) {
+ const match=typeof setting==='string'&&/^(\d{4}-\d{2}-\d{2}):([0-9a-f]{32})$/.exec(setting);
+ return match&&match[1]===period?{inspectionSalt:match[2]}:{};
+}
 export default {async fetch(request,env) {
  const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':ORIGIN,'Vary':'Origin','X-Content-Type-Options':'nosniff'};
  const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
@@ -50,6 +55,7 @@ export default {async fetch(request,env) {
    }
   }
   const {results}=await env.DB.prepare('SELECT id,kind,name,category,enabled,communications FROM roster_v2 WHERE deleted_at IS NULL ORDER BY id').all();
-  const snapshot={areas:[],people:[],...rosterDates()};for(const row of results)snapshot[row.kind].push({id:row.id,name:row.name,category:row.category,enabled:row.enabled!==0,...(row.kind==='people'?{communications:row.communications===1}:{})});return reply(snapshot);
+  const dates=rosterDates();
+  const snapshot={areas:[],people:[],...dates,...inspectionOverride(dates.inspectionDate,env.INSPECTION_OVERRIDE)};for(const row of results)snapshot[row.kind].push({id:row.id,name:row.name,category:row.category,enabled:row.enabled!==0,...(row.kind==='people'?{communications:row.communications===1}:{})});return reply(snapshot);
  }catch{return reply({error:'공유 저장소를 이용할 수 없어요. 무료 사용량 한도 또는 일시적 오류일 수 있습니다. 나중에 다시 시도해주세요.'},503);}
 }};

@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {assign,koreaDate,rankLineInspection,inspectionResult,inspectionLabel} from '../core.js';
 import {validSnapshot} from '../roster-client.js';
 import {imageSections,rosterText} from '../share-image.js';
-import worker,{rosterDates} from '../cloudflare/worker.js';
+import worker,{rosterDates,inspectionOverride} from '../cloudflare/worker.js';
 
 const people=Array.from({length:6},(_,i)=>({id:'p'+i,name:'가명 '+i,category:i%2?'4생':'7생',enabled:true,communications:i<5}));
 const areas=[{id:'a',name:'예시',category:'All'}];
@@ -85,4 +85,18 @@ test('inspection: legacy cached rosters never guess the new period from the clea
  assert.equal(inspectionResult(legacy),null);
  assert.equal(validSnapshot({...legacy,inspectionDate:'not-a-date'}),false);
  assert.equal(imageSections(legacy).sections.some(x=>x.title==='선로점검 우선순위'),false);
+});
+test('inspection: temporary reroll affects the current period only, keeping the clean draw intact',()=>{
+ const before=rosterDates(Date.parse('2026-11-29T02:59:59Z')),after=rosterDates(Date.parse('2026-11-29T03:00:00Z'));
+ const salt='a'.repeat(32), setting=before.inspectionDate+':'+salt;
+ const original={...before,areas,people}, rerolled={...original,...inspectionOverride(before.inspectionDate,setting)};
+ assert.equal(validSnapshot(rerolled),true);
+ assert.equal(validSnapshot({...original,inspectionSalt:'invalid'}),false);
+ assert.notEqual(inspectionResult(rerolled).seed,inspectionResult(original).seed);
+ assert.deepEqual(inspectionResult(rerolled),inspectionResult({...rerolled,people:[...people].reverse()}));
+ assert.deepEqual(assign(areas,people,rerolled.date),assign(areas,people,original.date));
+ assert.deepEqual(inspectionOverride(after.inspectionDate,setting),{});
+ assert.deepEqual(inspectionOverride(before.inspectionDate,undefined),{});
+ assert.deepEqual(inspectionOverride(before.inspectionDate,before.inspectionDate+':invalid'),{});
+ assert.ok(rosterText(rerolled).includes(inspectionLabel(inspectionResult(rerolled))));
 });
