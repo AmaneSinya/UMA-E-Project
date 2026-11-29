@@ -5,7 +5,12 @@ export function normalize(value) {
  if(!name || [...name].length>40 || /[\p{Cc}\p{Cf}]/u.test(name)) throw new Error('이름은 특수 제어문자 없이 1~40자로 입력해주세요.');
  return name;
 }
-const date=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const koreanDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
+const HALF_DAY_MS=12*60*60*1000;
+// One authoritative instant: cleaning rolls at midnight and inspection rolls at noon (KST).
+export function rosterDates(now=Date.now()) {
+ return {date:koreanDateFormat.format(now),inspectionDate:koreanDateFormat.format(now-HALF_DAY_MS)};
+}
 export default {async fetch(request,env) {
  const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':ORIGIN,'Vary':'Origin','X-Content-Type-Options':'nosniff'};
  const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
@@ -45,6 +50,6 @@ export default {async fetch(request,env) {
    }
   }
   const {results}=await env.DB.prepare('SELECT id,kind,name,category,enabled,communications FROM roster_v2 WHERE deleted_at IS NULL ORDER BY id').all();
-  const snapshot={areas:[],people:[],date:date()};for(const row of results)snapshot[row.kind].push({id:row.id,name:row.name,category:row.category,enabled:row.enabled!==0,...(row.kind==='people'?{communications:row.communications===1}:{})});return reply(snapshot);
+  const snapshot={areas:[],people:[],...rosterDates()};for(const row of results)snapshot[row.kind].push({id:row.id,name:row.name,category:row.category,enabled:row.enabled!==0,...(row.kind==='people'?{communications:row.communications===1}:{})});return reply(snapshot);
  }catch{return reply({error:'공유 저장소를 이용할 수 없어요. 무료 사용량 한도 또는 일시적 오류일 수 있습니다. 나중에 다시 시도해주세요.'},503);}
 }};

@@ -1,7 +1,7 @@
-import {initShareDialog} from './share-dialog.js?v=20261129-line1';
-import {validSnapshot,createRosterCache,createReadGate,rosterConnection} from './roster-client.js?v=20261129-line1';
-import {API_URL} from './config.js?v=20261129-line1';
-import {assign,groupAssignments,normalizeName,koreaDate,sortDisplay,sortPassDisplay,rankLineInspection} from './core.js?v=20261129-line1';
+import {initShareDialog} from './share-dialog.js?v=20261129-noon1';
+import {validSnapshot,createRosterCache,createReadGate,rosterConnection} from './roster-client.js?v=20261129-noon1';
+import {API_URL} from './config.js?v=20261129-noon1';
+import {assign,groupAssignments,normalizeName,koreaDate,sortDisplay,sortPassDisplay,inspectionResult,inspectionLabel} from './core.js?v=20261129-noon1';
 const $=id=>document.getElementById(id);
 let undo=null;
 const rosterCache=createRosterCache(()=>localStorage,'cleaning-roster:last-success:v1:'+API_URL), cachedRoster=rosterCache.load(),readGate=createReadGate();
@@ -31,13 +31,17 @@ communicationsButton.addEventListener('click',()=>{
  communicationsButton.setAttribute('aria-pressed',String(communicationsButton.getAttribute('aria-pressed')!=='true'));
 });
 function renderInspection(){
- const list=$('inspectionRanks'),empty=$('inspectionEmpty');
- const ranked=hasSnapshot?rankLineInspection(state.people,state.date):[];
+ const list=$('inspectionRanks'),empty=$('inspectionEmpty'),meta=$('inspectionMeta');
+ const inspection=hasSnapshot?inspectionResult(state):null;
+ const ranked=inspection?.ranked??[];
+ meta.hidden=!inspection;
+ meta.textContent=inspection?inspectionLabel(inspection)+(!ready?' · 마지막 확인 결과':''):'';
+
  list.replaceChildren(...ranked.map(person=>{
   const li=document.createElement('li');li.textContent=person.name+(person.category?' ('+person.category+')':'');return li;
  }));
  empty.hidden=ranked.length>0;
- empty.textContent=hasSnapshot?'현재 ON 상태인 통신 인원이 없어요.':'공유 명단 확인 중';
+ empty.textContent=inspection?'현재 ON 상태인 통신 인원이 없어요.':'선로점검 기준일을 확인 중이에요.';
 }
 function render(){
  renderInspection();

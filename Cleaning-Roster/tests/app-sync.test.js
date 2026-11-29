@@ -13,7 +13,7 @@ test('site: live list stays across KST midnight and offline reload; only a serve
  const nodes=new Map(), storage=new Map(), requests=[], RealDate=Date, originalInterval=setInterval;
  const el=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id);};
  let now=RealDate.parse('2026-11-19T14:59:50Z'),tick;
- const fixture={date:'2026-11-19',areas:[{id:'a',name:'샘플 구역',category:'All',enabled:true}],people:[{id:'p',name:'샘플 인원',category:'4생',enabled:true}]};
+ const fixture={date:'2026-11-19',inspectionDate:'2026-11-19',areas:[{id:'a',name:'샘플 구역',category:'All',enabled:true}],people:[{id:'p',name:'샘플 인원',category:'4생',enabled:true,communications:true}]};
  let reply=fixture, online=true, gate=null;
  globalThis.Date=class extends RealDate{constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}};
  globalThis.setInterval=fn=>{tick=fn;return 1;};
@@ -30,6 +30,8 @@ test('site: live list stays across KST midnight and offline reload; only a serve
   resolve();gate=null;await settle();
   assert.equal(el('areaCount').textContent,1);
   assert.equal(el('peopleCount').textContent,1);
+  assert.match(el('inspectionMeta').textContent,/2026\.11\.19 낮 12시/);
+  assert.equal(el('inspectionRanks').children.length,1);
   assert.equal(el('prepareImage').disabled,false);
   now+=20_000; reply={...fixture,date:'2026-11-20'};
   tick();await settle();
@@ -37,6 +39,11 @@ test('site: live list stays across KST midnight and offline reload; only a serve
   assert.equal(el('areaCount').textContent,1);
   assert.equal(el('peopleCount').textContent,1);
   assert.equal(el('prepareImage').disabled,false);
+  assert.match(el('inspectionMeta').textContent,/2026\.11\.19 낮 12시/);
+  now=RealDate.parse('2026-11-20T03:00:00Z'); reply={...reply,inspectionDate:'2026-11-20'};
+  tick();await settle();
+  assert.match(el('inspectionMeta').textContent,/2026\.11\.20 낮 12시/);
+  assert.equal(el('date').textContent,'2026.11.20');
   online=false;nodes.clear();
   await import('../app.js?sync-check=offline');
   await settle();
@@ -50,7 +57,7 @@ test('site: live list stays across KST midnight and offline reload; only a serve
   assert.equal(el('areaCount').textContent,0);
   assert.equal(el('peopleCount').textContent,0);
   assert.equal(el('areaInput').disabled,false);
-  assert.deepEqual(requests,['GET','GET','GET','GET']);
+  assert.deepEqual(requests,['GET','GET','GET','GET','GET']);
  } finally {
   globalThis.Date=RealDate;globalThis.setInterval=originalInterval;globalThis.fetch=originalFetch;
   delete globalThis.document;delete globalThis.localStorage;

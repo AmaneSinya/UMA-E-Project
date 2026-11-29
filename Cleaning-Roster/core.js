@@ -7,10 +7,18 @@ function random(seed) { return () => { seed+=0x6D2B79F5; let t=Math.imul(seed^se
 const sort = list => [...list].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
 function shuffle(list,rng) { const a=[...list]; for(let i=a.length-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 // The inspection draw is independent of the cleaning draw and of display order.
-export function rankLineInspection(people,date) {
+function lineInspectionDraw(people,date) {
  const candidates=sort(people.filter(p=>p.communications===true&&p.enabled!==false));
  const seed=hash(JSON.stringify(['line-inspection-v1',date,candidates.map(p=>p.id)]));
- return shuffle(candidates,random(seed));
+ return {seed,ranked:shuffle(candidates,random(seed))};
+}
+export const rankLineInspection=(people,date)=>lineInspectionDraw(people,date).ranked;
+export function inspectionResult(snapshot) {
+ if(!snapshot.inspectionDate)return null;
+ return {date:snapshot.inspectionDate,...lineInspectionDraw(snapshot.people,snapshot.inspectionDate)};
+}
+export function inspectionLabel({date,seed}) {
+ return `${date.replaceAll('-','.')} 낮 12시 기준 · 시드 ${seed.toString(16).toUpperCase()}`;
 }
 export function assign(areas,people,date) {
  const canonical=x=>({id:x.id,name:x.name,category:x.category||null,enabled:x.enabled!==false});

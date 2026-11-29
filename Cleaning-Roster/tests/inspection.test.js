@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-import {assign,koreaDate,rankLineInspection} from '../core.js';
+import {assign,koreaDate,rankLineInspection,inspectionResult,inspectionLabel} from '../core.js';
 import {validSnapshot} from '../roster-client.js';
 import {imageSections,rosterText} from '../share-image.js';
-import worker from '../cloudflare/worker.js';
+import worker,{rosterDates} from '../cloudflare/worker.js';
 
 const people=Array.from({length:6},(_,i)=>({id:'p'+i,name:'가명 '+i,category:i%2?'4생':'7생',enabled:true,communications:i<5}));
 const areas=[{id:'a',name:'예시',category:'All'}];
@@ -18,19 +18,19 @@ test('inspection: distinct candidates only; ordered deterministically across inp
  assert.deepEqual(ranked,rankLineInspection([...input].reverse(),date));
  assert.deepEqual(rankLineInspection([],date),[]);
 });
-test('inspection: Seoul midnight changes the draw date; comms alone never affects cleaning',()=>{
+test('inspection: distinct period keys produce separate draws; comms alone never affects cleaning',()=>{
  const before=koreaDate(new Date('2026-11-28T14:59:59Z')),after=koreaDate(new Date('2026-11-28T15:00:00Z'));
  assert.deepEqual([before,after],['2026-11-28','2026-11-29']);
  assert.notDeepEqual(rankLineInspection(people,before),rankLineInspection(people,after));
  assert.deepEqual(assign(areas,people,date),assign(areas,people.map(p=>({...p,communications:!p.communications})),date));
 });
 test('inspection: old snapshots work and text and image use the identical rank',()=>{
- const snap={date,areas,people};
+ const snap={date,inspectionDate:'2026-11-28',areas,people};
  assert.equal(validSnapshot(snap),true);
  assert.equal(validSnapshot({...snap,people:[{id:'old',name:'기존'}]}),true);
  assert.equal(validSnapshot({...snap,people:[{id:'bad',name:'이상',communications:'true'}]}),false);
- const lines=rankLineInspection(people,date).map((p,i)=>`${i+1}위 · ${p.name} (${p.category})`);
- assert.deepEqual(imageSections(snap).sections.at(-1),{title:'선로점검 우선순위',lines});
+ const lines=rankLineInspection(people,snap.inspectionDate).map((p,i)=>`${i+1}위 · ${p.name} (${p.category})`);
+ assert.deepEqual(imageSections(snap).sections.at(-1),{title:'선로점검 우선순위',lines:[inspectionLabel(inspectionResult(snap)),...lines]});
  assert.ok(rosterText(snap).includes(lines.join('\n')));
 });
 test('inspection: migration preserves existing rows; POST/PATCH/GET persist flag only on people',async()=>{
@@ -42,6 +42,7 @@ test('inspection: migration preserves existing rows; POST/PATCH/GET persist flag
  const req=(method,body)=>worker.fetch(new Request('https://test.example/api/roster',{method,headers:{'Content-Type':'application/json'},body:body&&JSON.stringify(body)}),{DB});
  const before=await (await req('GET')).json();
  assert.equal(before.people[0].communications,false);
+ assert.match(before.inspectionDate,/^\d{4}-\d{2}-\d{2}$/);
  assert.equal('communications' in before.areas[0],false);
  const id=crypto.randomUUID(),person={id,kind:'people',name:'가명'};
  assert.equal((await req('POST',{...person,category:'4생',communications:true})).status,200);
@@ -59,4 +60,29 @@ test('inspection: migration preserves existing rows; POST/PATCH/GET persist flag
  const legacy={id:crypto.randomUUID(),kind:'people',name:'이전 탭',category:'4생'};
  assert.equal((await req('POST',legacy)).status,200);
  assert.equal((await (await req('GET')).json()).people.find(p=>p.id===legacy.id).communications,false);
+});
+test('inspection: exact noon boundary and cleaning midnight are independent, including year rollover',()=>{
+ const instant=iso=>rosterDates(Date.parse(iso));
+ const expected=[
+  ['2026-12-31T14:59:59.999Z','2026-12-31','2026-12-31'],
+  ['2026-12-31T15:00:00.000Z','2027-01-01','2026-12-31'],
+  ['2027-01-01T02:59:59.999Z','2027-01-01','2026-12-31'],
+  ['2027-01-01T03:00:00.000Z','2027-01-01','2027-01-01'],
+  ['2027-01-01T03:00:00.001Z','2027-01-01','2027-01-01']
+ ];
+ for(const [iso,date,inspectionDate] of expected)assert.deepEqual(instant(iso),{date,inspectionDate});
+ const snapshots=expected.map(([iso])=>({...instant(iso),areas,people}));
+ const draws=snapshots.map(inspectionResult),clean=snapshots.map(s=>assign(areas,people,s.date));
+ assert.deepEqual(draws[0],draws[1]);assert.deepEqual(draws[1],draws[2]);
+ assert.notEqual(draws[2].seed,draws[3].seed);assert.deepEqual(draws[3],draws[4]);
+ assert.notEqual(clean[0].seed,clean[1].seed);assert.deepEqual(clean[2],clean[3]);
+ assert.deepEqual(imageSections(snapshots[2]).sections.at(-1).lines[0],inspectionLabel(draws[2]));
+ assert.ok(rosterText(snapshots[3]).includes(inspectionLabel(draws[3])));
+});
+test('inspection: legacy cached rosters never guess the new period from the cleaning date',()=>{
+ const legacy={date,people,areas};
+ assert.equal(validSnapshot(legacy),true);
+ assert.equal(inspectionResult(legacy),null);
+ assert.equal(validSnapshot({...legacy,inspectionDate:'not-a-date'}),false);
+ assert.equal(imageSections(legacy).sections.some(x=>x.title==='선로점검 우선순위'),false);
 });
