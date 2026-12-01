@@ -1,7 +1,7 @@
-import {initShareDialog} from './share-dialog.js?v=20261130-pair-local2';
+import {initShareDialog} from './share-dialog.js?v=20261130-pair-local3';
 import {validSnapshot,createRosterCache,createReadGate,rosterConnection} from './roster-client.js?v=20261129-commsall1';
 import {API_URL} from './config.js?v=20261129-commsall1';
-import {assign,groupAssignments,normalizeName,koreaDate,sortDisplay,sortPassDisplay,inspectionResult,inspectionLabel} from './core.js?v=20261130-pair-local2';
+import {assign,groupAssignments,normalizeName,koreaDate,sortDisplay,sortPassDisplay,inspectionResult,inspectionLabel} from './core.js?v=20261130-pair-local3';
 const $=id=>document.getElementById(id);
 let undo=null;
 const rosterCache=createRosterCache(()=>localStorage,'cleaning-roster:last-success:v1:'+API_URL), cachedRoster=rosterCache.load(),readGate=createReadGate();

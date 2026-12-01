@@ -22,6 +22,7 @@ export function inspectionLabel({date,seed}) {
 }
 const companionNames=new Set(['신윤성','강민성']);
 const canClean=(area,person)=>['4생','7생'].includes(person.category)&&(area.category==='All'||area.category===person.category);
+const displacedReason='동반 배정으로 자리 교체';
 
 // Apply only to today's result. Never change the stored roster or the inspection draw.
 function applyCleaningPair(rows,unassigned,people,seed) {
@@ -53,9 +54,24 @@ function applyCleaningPair(rows,unassigned,people,seed) {
   // A single-slot area has nobody else to replace; keep the original cleaner.
   anchor.people.push(companion);
  }else{
-  for(const person of destination.people)unassigned.push({person,reason:'동반 배정으로 자리 교체'});
+  for(const person of destination.people)unassigned.push({person,reason:displacedReason});
   destination.people=[companion];
   destination.reason='';
+ }
+}
+
+function fillCleaningVacancies(rows,unassigned,seed) {
+ const empty=rows.filter(row=>!row.people.length&&['4생','7생','All'].includes(row.area.category));
+ if(!empty.length)return;
+ // Only untouched pass participants may backfill. The replaced cleaner stays in pass.
+ const available=shuffle(unassigned.filter(entry=>entry.reason!==displacedReason),random(hash(JSON.stringify(['cleaning-backfill-v1',seed]))));
+ for(const row of [...empty.filter(row=>row.area.category!=='All'),...empty.filter(row=>row.area.category==='All')]){
+  const index=available.findIndex(entry=>canClean(row.area,entry.person));
+  if(index<0)continue;
+  const [entry]=available.splice(index,1);
+  row.people=[entry.person];
+  row.reason='';
+  unassigned.splice(unassigned.indexOf(entry),1);
  }
 }
 export function assign(areas,people,date) {
@@ -73,6 +89,7 @@ export function assign(areas,people,date) {
  for(const person of remaining){const eligible=ordered.some(x=>x.category==='All'||x.category===person.category);unassigned.push({person,reason:eligible?'배정 가능한 구역 정원 초과':'해당 소속에 배정 가능한 구역 없음'});}
  const rows=a.map(area=>({area,people:assigned.get(area.id),reason:!area.category?'소속 미지정':assigned.get(area.id).length?'':'조건에 맞는 인원 부족'}));
  applyCleaningPair(rows,unassigned,p,seed);
+ fillCleaningVacancies(rows,unassigned,seed);
  return {seed,unassigned,rows};
 }
 // Presentation only: preserve original assignment slots and identities.

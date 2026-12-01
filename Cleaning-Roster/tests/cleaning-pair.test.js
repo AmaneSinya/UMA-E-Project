@@ -73,6 +73,33 @@ test('move an assigned candidate if neither candidate is in pass',()=>{
  assert.deepEqual(ids(r),[['2'],['0'],['3'],[]]);
  assert.equal(r.rows[3].reason,'동반 배정으로 이동');
  assert.equal(getPass(r,'1').reason,'동반 배정으로 자리 교체');
+ assert.deepEqual(r.unassigned.map(entry=>entry.person.id),['1']);
+});
+
+test('an eligible pass participant backfills a two-person area without recalling the displaced cleaner',()=>{
+ const a=['복도','복도','계단','계단'].map((name,i)=>({id:'a'+i,name,category:'All'}));
+ const p=[people[0],people[2],people[3],{name:'가상 인원'},{name:'충원 후보'}].map((person,i)=>({...person,id:'p'+i,category:'4생'}));
+ const date='2026-11-06',r=assign(a,p,date);
+ assert.deepEqual(ids(r),[['p0'],['p1'],['p2'],['p4']]);
+ assert.equal(r.rows[3].reason,'');
+ assert.deepEqual(r.unassigned.map(({person,reason})=>[person.id,reason]),[['p3','동반 배정으로 자리 교체']]);
+ assert.deepEqual(r,assign([...a].reverse(),[...p].reverse(),date));
+ const sections=imageSections({areas:a,people:p,date}).sections;
+ assert.deepEqual(sections.find(section=>section.title==='계단').lines,['강민성 (4생)','충원 후보 (4생)']);
+ assert.match(rosterText({areas:a,people:p,date}),/충원 후보 \(4생\)/);
+});
+
+test('an exclusive vacancy stays open if all spare pass participants are ineligible',()=>{
+ const slots=[['a0','창고','7생'],['a1',' 복도 ','4생'],['a2','계단','4생'],['a3','창고','4생'],['a4','창고','7생'],['a7','복도','4생']];
+ const a=slots.map(([id,name,category])=>({id,name,category}));
+ const p=[people[0],people[2],people[3],...Array.from({length:4},(_,i)=>({name:'가상'+(i+3)}))]
+  .map((person,i)=>({...person,id:String(i),category:i<3?'4생':i===6?null:'7생'}));
+ const r=assign(a,p,'2024-04-02');
+ const openSlot=r.rows.find(row=>row.area.id==='a7');
+ assert.deepEqual(openSlot.people,[]);
+ assert.equal(openSlot.reason,'동반 배정으로 이동');
+ assert.equal(getPass(r,'5').person.category,'7생');
+ assert.equal(getPass(r,'6').reason,'소속 미지정');
 });
 
 test('favor a candidate who can actually replace the incumbent in a same-name slot',()=>{
