@@ -1,10 +1,10 @@
-import {initShareDialog} from './share-dialog.js?v=20261129-commsall1';
-import {validSnapshot,createRosterCache,createReadGate,rosterConnection} from './roster-client.js?v=20261129-commsall1';
-import {API_URL} from './config.js?v=20261129-commsall1';
-import {assign,groupAssignments,normalizeName,koreaDate,sortDisplay,sortPassDisplay,inspectionResult,inspectionLabel} from './core.js?v=20261129-commsall1';
+import {initShareDialog} from './share-dialog.js?v=20261201-server1';
+import {validResultSnapshot,serverAssignment,createRosterCache,createReadGate,rosterConnection} from './roster-client.js?v=20261201-server1';
+import {API_URL} from './config.js?v=20261201-server1';
+import {groupAssignments,normalizeName,koreaDate,sortDisplay,sortPassDisplay,inspectionResult,inspectionLabel} from './core.js?v=20261201-server1';
 const $=id=>document.getElementById(id);
 let undo=null;
-const rosterCache=createRosterCache(()=>localStorage,'cleaning-roster:last-success:v1:'+API_URL), cachedRoster=rosterCache.load(),readGate=createReadGate();
+const rosterCache=createRosterCache(()=>localStorage,'cleaning-roster:last-success:v2:'+API_URL,validResultSnapshot), cachedRoster=rosterCache.load(),readGate=createReadGate();
 let state=cachedRoster?.data||{areas:[],people:[],date:koreaDate()},hasSnapshot=!!cachedRoster,ready=false,loading=false,busy=false;
 function acceptSnapshot(data){state=data;hasSnapshot=true;ready=data.date===koreaDate();rosterCache.save(data);$('connection').textContent=ready?'● 공유 명단 연결됨':'날짜 변경 · 오늘 명단 확인 중';}
 const notice=(text='')=>{$('notice').textContent=text;$('notice').hidden=!text;};
@@ -13,7 +13,7 @@ async function request(method='GET',body){
  const response=await fetch(API_URL,{method,cache:'no-store',signal:AbortSignal.timeout(15000),headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
  let data;try{data=await response.json();}catch{throw new Error('공유 저장소 응답을 읽을 수 없어요. 잠시 후 다시 시도해주세요.');}
  if(!response.ok||data.error)throw new Error(data.error||'공유 저장소 연결에 실패했어요.');
- if(!validSnapshot(data))throw new Error('공유 데이터 형식이 올바르지 않아요.');
+ if(!validResultSnapshot(data))throw new Error('공유 데이터 형식이 올바르지 않아요.');
  return data;
 }
 const read=()=>request();
@@ -61,7 +61,7 @@ function render(){
  li.append(button);return li;}));}
 
  if(!hasSnapshot){$('seed').textContent='서버 응답 대기';$('summary').textContent='공유 명단을 확인 중입니다. 아직 빈 명단으로 확인된 것이 아니에요.';const p=document.createElement('p');p.className='empty';p.textContent='명단을 불러오지 못하면 동기화를 눌러 다시 확인해주세요.';$('assignments').replaceChildren(p);return;}
- const result=assign(state.areas,state.people,state.date);
+ const result=serverAssignment(state);
  $('seed').textContent='오늘의 시드 '+result.seed.toString(16).toUpperCase();
  $('summary').textContent=`ON ${state.areas.filter(x=>x.enabled!==false).length}개 구역 · ${state.people.filter(x=>x.enabled!==false).length}명 참여`;
  if(!ready)$('summary').textContent+=' · 이전에 확인한 명단 (현재 상태 확인 전)';

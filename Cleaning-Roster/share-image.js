@@ -1,8 +1,10 @@
-import {assign,groupAssignments,sortDisplay,sortPassDisplay,inspectionResult,inspectionLabel} from './core.js?v=20261129-commsall1';
+import {serverAssignment} from './roster-client.js?v=20261201-server1';
+import {groupAssignments,sortDisplay,sortPassDisplay,inspectionResult,inspectionLabel} from './core.js?v=20261201-server1';
 
 // Snapshot-only presentation. Does not write to the shared roster or change the seed.
 export function imageSections(snapshot){
- const result=assign(snapshot.areas,snapshot.people,snapshot.date);
+ const result=serverAssignment(snapshot);
+ if(!result)throw new Error('서버 배정을 확인하지 못했어요. 동기화 후 다시 시도해주세요.');
  const sections=sortDisplay(groupAssignments(result.rows)).map(g=>({title:g.name,lines:[
   ...sortDisplay(g.people).map(p=>`${p.name} (${p.category})`),
   ...g.unfilled.map(x=>`미배정 · ${x.area.category||'미지정'}: ${x.reason}`)

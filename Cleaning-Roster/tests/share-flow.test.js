@@ -1,3 +1,4 @@
+import {fixtureResult} from './fixture-result.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {initShareDialog} from '../share-dialog.js';
 class Element{
@@ -20,7 +21,7 @@ test('share dialog fallback, cancellation, repeated flows and stale render',asyn
  const doc={getElementById:id=>els[id],fonts:{ready:Promise.resolve()},createElement:tag=>tag==='canvas'?{getContext:()=>ctx,toBlob:cb=>pendingBlob?pendingBlob.push(cb):cb(new Blob(['image']))}:new Element(tag)};
  Object.defineProperty(globalThis,'navigator',{value:nav,configurable:true});globalThis.document=doc;
  const snapshot={date:'2026-11-19',areas:Array.from({length:100},(_,i)=>({id:'a'+i,name:'구역'+i,category:'4생'})),people:[]};
- initShareDialog({getSnapshot:()=>snapshot,isReady:()=>true});await els.prepareImage.fire('click');
+ initShareDialog({getSnapshot:()=>fixtureResult(snapshot),isReady:()=>true});await els.prepareImage.fire('click');
  let pages=els.shareDialog.querySelectorAll('[data-share-page]');assert.ok(pages.length>1);assert.equal(els.shareImage.disabled,true);assert.equal(pages[0].disabled,false);
  await pages[0].fire('click');await flush();assert.equal(calls.length,1);assert.equal(calls[0].files.length,1);
  nav.share=()=>Promise.reject({name:'NotAllowedError'});await pages[0].fire('click');await flush();assert.match(els.shareStatus.textContent,/Chrome/);assert.equal(pages[0].disabled,false);

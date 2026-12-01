@@ -1,3 +1,4 @@
+import {fixtureResult} from './fixture-result.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -20,7 +21,7 @@ test('site: live list stays across KST midnight and offline reload; only a serve
  globalThis.document={getElementById:el,createElement:()=>new Element(),querySelectorAll:selector=>selector.startsWith('form ')?[el('areaInput')]:[],addEventListener(){}};
  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}});
  const originalFetch=fetch;
- globalThis.fetch=async(_url,{method})=>{requests.push(method);const pending=gate;if(pending)await pending;return new Response(JSON.stringify(online?reply:{error:'테스트 오류'}),{status:online?200:503});};
+ globalThis.fetch=async(_url,{method})=>{requests.push(method);const pending=gate;if(pending)await pending;return new Response(JSON.stringify(online?fixtureResult(reply):{error:'테스트 오류'}),{status:online?200:503});};
  const settle=()=>new Promise(resolve=>setImmediate(resolve));
  try {
   let resolve; gate=new Promise(r=>{resolve=r;});

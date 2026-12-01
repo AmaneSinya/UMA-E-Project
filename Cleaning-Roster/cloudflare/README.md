@@ -1,5 +1,7 @@
 # 공유 명단 API (Workers Free + D1)
 
+운영 사이트의 배정 화면에는 Worker의 배정 결과 응답이 필요합니다. 공개 폴더의 `worker.js`는 기존 명단 API 참고본이며 운영 Worker에 그대로 덮어쓰면 배정 화면이 동작하지 않습니다.
+
 프런트엔드는 기존 GitHub Pages의 `Cleaning-Roster/`를 유지합니다.
 별도 Cloudflare 계정의 **Workers Free**에서 Worker와 D1 DB를 각각 1개 생성합니다.
 유료 플랜/카드 등록/자동 업그레이드는 필요하지 않으며 요청하지 않습니다.

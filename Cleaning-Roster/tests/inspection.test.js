@@ -1,3 +1,4 @@
+import {fixtureResult} from './fixture-result.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
@@ -36,8 +37,8 @@ test('inspection: old snapshots work and text and image use the identical rank',
  assert.equal(validSnapshot({...snap,people:[{id:'old',name:'기존'}]}),true);
  assert.equal(validSnapshot({...snap,people:[{id:'bad',name:'이상',communications:'true'}]}),false);
  const lines=rankLineInspection(snap.people,snap.inspectionDate).map((p,i)=>`${i+1}위 · ${p.name} (${p.category})`);
- assert.deepEqual(imageSections(snap).sections.at(-1),{title:'선로점검 우선순위',lines:[inspectionLabel(inspectionResult(snap)),...lines]});
- assert.ok(rosterText(snap).includes(lines.join('\n')));
+ assert.deepEqual(imageSections(fixtureResult(snap)).sections.at(-1),{title:'선로점검 우선순위',lines:[inspectionLabel(inspectionResult(snap)),...lines]});
+ assert.ok(rosterText(fixtureResult(snap)).includes(lines.join('\n')));
  assert.ok(lines.some(line=>line.includes('가명 0 (7생)')));
 });
 test('inspection: migration preserves existing rows; POST/PATCH/GET persist flag only on people',async()=>{
@@ -83,15 +84,15 @@ test('inspection: exact noon boundary and cleaning midnight are independent, inc
  assert.deepEqual(draws[0],draws[1]);assert.deepEqual(draws[1],draws[2]);
  assert.notEqual(draws[2].seed,draws[3].seed);assert.deepEqual(draws[3],draws[4]);
  assert.notEqual(clean[0].seed,clean[1].seed);assert.deepEqual(clean[2],clean[3]);
- assert.deepEqual(imageSections(snapshots[2]).sections.at(-1).lines[0],inspectionLabel(draws[2]));
- assert.ok(rosterText(snapshots[3]).includes(inspectionLabel(draws[3])));
+ assert.deepEqual(imageSections(fixtureResult(snapshots[2])).sections.at(-1).lines[0],inspectionLabel(draws[2]));
+ assert.ok(rosterText(fixtureResult(snapshots[3])).includes(inspectionLabel(draws[3])));
 });
 test('inspection: legacy cached rosters never guess the new period from the cleaning date',()=>{
  const legacy={date,people,areas};
  assert.equal(validSnapshot(legacy),true);
  assert.equal(inspectionResult(legacy),null);
  assert.equal(validSnapshot({...legacy,inspectionDate:'not-a-date'}),false);
- assert.equal(imageSections(legacy).sections.some(x=>x.title==='선로점검 우선순위'),false);
+ assert.equal(imageSections(fixtureResult(legacy)).sections.some(x=>x.title==='선로점검 우선순위'),false);
 });
 test('inspection: temporary reroll affects the current period only, keeping the clean draw intact',()=>{
  const before=rosterDates(Date.parse('2026-11-29T02:59:59Z')),after=rosterDates(Date.parse('2026-11-29T03:00:00Z'));
@@ -105,5 +106,5 @@ test('inspection: temporary reroll affects the current period only, keeping the 
  assert.deepEqual(inspectionOverride(after.inspectionDate,setting),{});
  assert.deepEqual(inspectionOverride(before.inspectionDate,undefined),{});
  assert.deepEqual(inspectionOverride(before.inspectionDate,before.inspectionDate+':invalid'),{});
- assert.ok(rosterText(rerolled).includes(inspectionLabel(inspectionResult(rerolled))));
+ assert.ok(rosterText(fixtureResult(rerolled)).includes(inspectionLabel(inspectionResult(rerolled))));
 });
