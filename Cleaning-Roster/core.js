@@ -20,6 +20,44 @@ export function inspectionResult(snapshot) {
 export function inspectionLabel({date,seed}) {
  return `${date.replaceAll('-','.')} 낮 12시 기준 · 시드 ${seed.toString(16).toUpperCase()}`;
 }
+const companionNames=new Set(['신윤성','강민성']);
+const canClean=(area,person)=>['4생','7생'].includes(person.category)&&(area.category==='All'||area.category===person.category);
+
+// Apply only to today's result. Never change the stored roster or the inspection draw.
+function applyCleaningPair(rows,unassigned,people,seed) {
+ const anchor=rows.find(row=>row.people.some(person=>normalizeName(person.name)==='황호준'));
+ if(!anchor)return;
+ const areaName=normalizeName(anchor.area.name);
+ const sameArea=rows.filter(row=>normalizeName(row.area.name)===areaName);
+ const isCompanion=person=>companionNames.has(normalizeName(person.name));
+ if(sameArea.some(row=>row.people.some(isCompanion)))return;
+
+ const targets=people.filter(person=>isCompanion(person)&&sameArea.some(row=>canClean(row.area,person)));
+ // Honor an incumbent swap first; among equivalent candidates, avoid vacating another area.
+ const replaceable=targets.filter(person=>sameArea.some(row=>row!==anchor&&row.people.length&&canClean(row.area,person)));
+ const pool=replaceable.length?replaceable:targets;
+ const inPass=pool.filter(person=>unassigned.some(entry=>entry.person.id===person.id));
+ const [companion]=shuffle(inPass.length?inPass:pool,random(hash(JSON.stringify(['cleaning-pair-v1',seed]))));
+ if(!companion)return;
+ const peerSlots=sameArea.filter(row=>row!==anchor&&canClean(row.area,companion));
+ const destination=peerSlots.find(row=>row.people.length)||peerSlots[0]||anchor;
+ const source=rows.find(row=>row.people.some(person=>person.id===companion.id));
+ if(source){
+  source.people=source.people.filter(person=>person.id!==companion.id);
+  if(!source.people.length)source.reason='동반 배정으로 이동';
+ }else{
+  const index=unassigned.findIndex(entry=>entry.person.id===companion.id);
+  if(index>=0)unassigned.splice(index,1);
+ }
+ if(destination===anchor){
+  // A single-slot area has nobody else to replace; keep the original cleaner.
+  anchor.people.push(companion);
+ }else{
+  for(const person of destination.people)unassigned.push({person,reason:'동반 배정으로 자리 교체'});
+  destination.people=[companion];
+  destination.reason='';
+ }
+}
 export function assign(areas,people,date) {
  const canonical=x=>({id:x.id,name:x.name,category:x.category||null,enabled:x.enabled!==false});
  const a=sort(areas.filter(x=>x.enabled!==false).map(canonical)),p=sort(people.filter(x=>x.enabled!==false).map(canonical));
@@ -33,7 +71,9 @@ export function assign(areas,people,date) {
  }
  const unassigned=p.filter(x=>!['4생','7생'].includes(x.category)).map(person=>({person,reason:'소속 미지정'}));
  for(const person of remaining){const eligible=ordered.some(x=>x.category==='All'||x.category===person.category);unassigned.push({person,reason:eligible?'배정 가능한 구역 정원 초과':'해당 소속에 배정 가능한 구역 없음'});}
- return {seed,unassigned,rows:a.map(area=>({area,people:assigned.get(area.id),reason:!area.category?'소속 미지정':assigned.get(area.id).length?'':'조건에 맞는 인원 부족'}))};
+ const rows=a.map(area=>({area,people:assigned.get(area.id),reason:!area.category?'소속 미지정':assigned.get(area.id).length?'':'조건에 맞는 인원 부족'}));
+ applyCleaningPair(rows,unassigned,p,seed);
+ return {seed,unassigned,rows};
 }
 // Presentation only: preserve original assignment slots and identities.
 export function groupAssignments(rows) {

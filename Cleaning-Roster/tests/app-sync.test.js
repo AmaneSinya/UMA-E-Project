@@ -8,7 +8,39 @@ class Element {
  addEventListener(type,fn){this.listeners.set(type,fn);}
  replaceChildren(...nodes){this.children=nodes;}
  append(...nodes){this.children.push(...nodes);}
+ showModal(){this.open=true;}
 }
+test('site: paired board, pass, and share dialog match without a roster write',async()=>{
+ const nodes=new Map(),drawn=[],requests=[], RealDate=Date, originalInterval=setInterval;
+ const el=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id);};
+ const originalFetch=fetch;
+ const fixture={date:'2026-11-05',inspectionDate:'2026-11-05',
+  areas:['복도',' 복도 ','계단'].map((name,i)=>({id:'abc'[i],name,category:'All'})),
+  people:['황호준','기존 인원','신윤성','강민성','참여자','추가 인원'].map((name,i)=>({id:String(i),name,category:'4생'}))};
+ const ctx={measureText:t=>({width:t.length*24}),fillRect(){},fillText(t){drawn.push(t);}};
+ globalThis.Date=class extends RealDate{constructor(...args){super(...(args.length?args:['2026-11-05T04:00:00Z']));}};
+ globalThis.setInterval=()=>1;
+ globalThis.document={getElementById:el,createElement:tag=>tag==='canvas'?{getContext:()=>ctx,toBlob:cb=>cb(new Blob(['image'],{type:'image/png'}))}:new Element(),querySelectorAll:()=>[],addEventListener(){}};
+ globalThis.fetch=async(_url,{method})=>{requests.push(method);return new Response(JSON.stringify(fixture));};
+ try{
+  await import('../app.js?sync-check=pair');
+  await new Promise(resolve=>setImmediate(resolve));
+  const cards=el('assignments').children;
+  const corridor=cards.find(card=>card.children[0].textContent==='복도');
+  assert.deepEqual(corridor.children.slice(1).map(x=>x.textContent),['신윤성 (4생)','황호준 (4생)']);
+  const pass=cards.find(card=>card.children[0].textContent==='통과 (자동)');
+  assert.ok(pass.children.some(x=>x.textContent==='기존 인원 (4생) · 동반 배정으로 자리 교체'));
+  await el('prepareImage').listeners.get('click')();
+  assert.match(el('shareText').value,/기존 인원 .*동반 배정으로 자리 교체/);
+  assert.equal(el('imagePreview').children.length,1);
+  assert.ok(drawn.includes('신윤성 (4생)')&&drawn.includes('황호준 (4생)'));
+  assert.ok(drawn.includes('기존 인원 (4생) · 동반 배정으로 자리 교체'));
+  assert.deepEqual(requests,['GET']);
+ }finally{
+  globalThis.Date=RealDate;globalThis.setInterval=originalInterval;globalThis.fetch=originalFetch;
+  delete globalThis.document;
+ }
+});
 test('site: live list stays across KST midnight and offline reload; only a server-confirmed empty list shows zero',async()=>{
  const nodes=new Map(), storage=new Map(), requests=[], RealDate=Date, originalInterval=setInterval;
  const el=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id);};
