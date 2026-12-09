@@ -31,9 +31,9 @@ test('site: live list stays across KST midnight and offline reload; only a serve
   resolve();gate=null;await settle();
   assert.equal(el('areaCount').textContent,1);
   assert.equal(el('peopleCount').textContent,1);
-  assert.match(el('inspectionMeta').textContent,/2026\.11\.19 낮 12시/);
-  assert.deepEqual(el('inspectionRanks').children.map(li=>li.textContent),['샘플 인원 (4생)']);
   assert.match(el('summary').textContent,/0명 참여/);
+  assert.equal(nodes.has('inspectionRanks')||nodes.has('personCommunications'),false);
+  assert.equal(el('peopleList').children[0].children.length,4);
   assert.equal(el('prepareImage').disabled,false);
   now+=20_000; reply={...fixture,date:'2026-11-20'};
   tick();await settle();
@@ -41,10 +41,8 @@ test('site: live list stays across KST midnight and offline reload; only a serve
   assert.equal(el('areaCount').textContent,1);
   assert.equal(el('peopleCount').textContent,1);
   assert.equal(el('prepareImage').disabled,false);
-  assert.match(el('inspectionMeta').textContent,/2026\.11\.19 낮 12시/);
   now=RealDate.parse('2026-11-20T03:00:00Z'); reply={...reply,inspectionDate:'2026-11-20'};
   tick();await settle();
-  assert.match(el('inspectionMeta').textContent,/2026\.11\.20 낮 12시/);
   assert.equal(el('date').textContent,'2026.11.20');
   online=false;nodes.clear();
   await import('../app.js?sync-check=offline');

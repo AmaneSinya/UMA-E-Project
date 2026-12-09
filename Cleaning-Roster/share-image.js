@@ -1,5 +1,5 @@
-import {serverAssignment} from './roster-client.js?v=20261201-server1';
-import {groupAssignments,sortDisplay,sortPassDisplay,inspectionResult,inspectionLabel} from './core.js?v=20261201-server1';
+import {serverAssignment} from './roster-client.js?v=20261209-cleaning1';
+import {groupAssignments,sortDisplay,sortPassDisplay} from './core.js?v=20261209-cleaning1';
 
 // Snapshot-only presentation. Does not write to the shared roster or change the seed.
 export function imageSections(snapshot){
@@ -11,8 +11,6 @@ export function imageSections(snapshot){
  ]}));
  if(result.unassigned.length)sections.push({title:'통과 (자동)',lines:sortPassDisplay(result.unassigned).map(x=>`${x.person.name}${x.person.category?' ('+x.person.category+')':''} · ${x.reason}`)});
  if(!sections.length)sections.push({title:'배정 내역 없음',lines:['ON 상태인 구역과 인원을 확인해주세요.']});
- const inspection=inspectionResult(snapshot);
- if(inspection?.ranked.length)sections.push({title:'선로점검 우선순위',lines:[inspectionLabel(inspection),...inspection.ranked.map((p,i)=>`${i+1}위 · ${p.name}${p.category?' ('+p.category+')':''}`)]});
  return {date:snapshot.date,seed:result.seed.toString(16).toUpperCase(),sections};
 }
 export function wrapText(text,measure,maxWidth){
