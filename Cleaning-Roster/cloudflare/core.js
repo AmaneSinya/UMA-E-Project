@@ -9,10 +9,14 @@ function shuffle(list,rng) { const a=[...list]; for(let i=a.length-1;i>0;i--){ c
 export function assign(areas,people,date) {
  const canonical=x=>({id:x.id,name:x.name,category:x.category||null,enabled:x.enabled!==false});
  const a=sort(areas.filter(x=>x.enabled!==false).map(canonical)),p=sort(people.filter(x=>x.enabled!==false).map(canonical));
- const seed=hash(JSON.stringify(['cleaning-v3',date,a,p])),rng=random(seed);
+ // Names never participate in the draw. Only the date, stable IDs, and eligibility categories seed it.
+ const drawAreas=a.map(({id,category})=>({id,category}));
+ const drawPeople=p.map(({id,category})=>({id,category}));
+ const seed=hash(JSON.stringify(['cleaning-v4',date,drawAreas,drawPeople])),rng=random(seed);
  const assigned=new Map(a.map(x=>[x.id,[]])),remaining=shuffle(p.filter(x=>['4생','7생'].includes(x.category)),rng);
  const ordered=shuffle(a.filter(x=>['4생','7생','All'].includes(x.category)),rng);
- // Cover constrained areas first: assigning their sole eligible people to All would leave avoidable gaps.
+ // Cover restricted areas first to avoid leaving them empty when an eligible person could be assigned there.
+ // Within each eligibility group, both people and areas are randomized; no name or pairing receives priority.
  for(const area of [...ordered.filter(x=>x.category!=='All'),...ordered.filter(x=>x.category==='All')]){
   const i=remaining.findIndex(person=>area.category==='All'||person.category===area.category);
   if(i>=0)assigned.get(area.id).push(remaining.splice(i,1)[0]);
@@ -32,7 +36,6 @@ export function groupAssignments(rows) {
  }
  return [...groups.values()];
 }
-
 // Display-only copies: never mutate canonical roster or assignment order.
 const koreanDisplayOrder=new Intl.Collator('ko-KR',{usage:'sort',sensitivity:'variant',numeric:true});
 export function compareDisplay(a,b){

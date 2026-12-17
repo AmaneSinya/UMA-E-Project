@@ -20,6 +20,7 @@ test('people cannot use All; unknown categories rejected',async()=>{for(const bo
 test('toggle validates boolean and updates exact item without changing category',async()=>{let enabled=1;const id=crypto.randomUUID(),queries=[];const DB={prepare(sql){queries.push(sql);return{bind(...args){this.args=args;return this},async run(){if(sql.includes('SET enabled='))enabled=this.args[0];return{}},async all(){return{results:[{id,kind:'areas',name:'test',category:null,enabled}]}}}}};const req=body=>new Request(url,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,kind:'areas',name:'test',...body})});for(const value of [false,true]){const r=await worker.fetch(req({enabled:value}),{DB});assert.equal(r.status,200);assert.equal((await r.json()).areas[0].enabled,value);}assert.match(queries[0],/SET enabled=\? WHERE id=\? AND kind=\? AND name=\?/);assert.equal((await worker.fetch(req({enabled:'false'}),{DB})).status,400);assert.equal((await worker.fetch(req({enabled:false,category:'All'}),{DB})).status,400);});
 
 import {cleaningResult,rosterDates,inspectionOverride} from '../cloudflare/worker.js';
+import {assign} from '../cloudflare/core.js';
 
 test('cleaning result has one person maximum per area and accounts for every active person once',()=>{
  const snapshot={date:'2026-12-17',areas:[{id:'a1',name:'구역 1',category:'All'},{id:'a2',name:'구역 2',category:'All'}],people:[
@@ -31,15 +32,23 @@ test('cleaning result has one person maximum per area and accounts for every act
  assert.deepEqual(ids,['p1','p2','p3','p4']);assert.equal(new Set(ids).size,4);
 });
 
-test('special names do not bypass normal category eligibility or slot capacity',()=>{
- const snapshot={date:'2026-12-17',areas:[{id:'a1',name:'4생 구역',category:'4생'},{id:'a2',name:'7생 구역',category:'7생'}],people:[
-  {id:'p1',name:'황호준',category:'4생'},{id:'p2',name:'강민성',category:'7생'},
-  {id:'p3',name:'신윤성',category:'4생'},{id:'p4',name:'이진영',category:'7생'}]};
- const result=cleaningResult(snapshot);
- for(const row of result.rows){const area=snapshot.areas.find(item=>item.id===row.areaId);
-  for(const id of row.personIds){const person=snapshot.people.find(item=>item.id===id);assert.equal(person.category,area.category);}
-  assert.ok(row.personIds.length<=1);
- }
+test('assignment is name-agnostic: renaming any person or area never changes the draw',()=>{
+ const areas=[{id:'a1',name:'팔각정',category:'All'},{id:'a2',name:'생활관 쓸기',category:'7생'},{id:'a3',name:'생활관 닦기',category:'4생'}];
+ const people=[{id:'p1',name:'황호준',category:'7생'},{id:'p2',name:'강민성',category:'4생'},{id:'p3',name:'신윤성',category:'7생'},{id:'p4',name:'이진영',category:'7생'},{id:'p5',name:'강지환',category:'4생'}];
+ const renamedAreas=areas.map((area,i)=>({...area,name:`이름 변경 ${i}`}));
+ const renamedPeople=people.map((person,i)=>({...person,name:`임의 이름 ${i}`}));
+ const ids=result=>result.rows.map(row=>[row.area.id,row.people.map(person=>person.id)]);
+ assert.deepEqual(ids(assign(areas,people,'2026-12-17')),ids(assign(renamedAreas,renamedPeople,'2026-12-17')));
+});
+
+test('every active person is assigned at most once and only to an eligible area',()=>{
+ const areas=[{id:'a1',name:'공용',category:'All'},{id:'a2',name:'4생 전용',category:'4생'},{id:'a3',name:'7생 전용',category:'7생'}];
+ const people=[{id:'p1',name:'황호준',category:'7생'},{id:'p2',name:'강민성',category:'4생'},{id:'p3',name:'신윤성',category:'7생'},{id:'p4',name:'이진영',category:'7생'},{id:'p5',name:'강지환',category:'4생'}];
+ const result=assign(areas,people,'2026-12-17');
+ const ids=[...result.rows.flatMap(row=>row.people.map(person=>person.id)),...result.unassigned.map(entry=>entry.person.id)];
+ assert.equal(new Set(ids).size,people.length);
+ assert.deepEqual(ids.slice().sort(),people.map(person=>person.id).sort());
+ for(const row of result.rows)for(const person of row.people)assert.ok(row.area.category==='All'||row.area.category===person.category);
 });
 
 test('date and inspection override keep their existing boundary and format',()=>{
