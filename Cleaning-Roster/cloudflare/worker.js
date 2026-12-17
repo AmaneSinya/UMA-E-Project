@@ -1,3 +1,4 @@
+import {assign} from './core.js';
 const ORIGIN = 'https://amanesinya.github.io';
 export function normalize(value) {
  if(typeof value !== 'string') throw new Error('이름을 입력해주세요.');
@@ -7,14 +8,16 @@ export function normalize(value) {
 }
 const koreanDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
 const HALF_DAY_MS=12*60*60*1000;
-// One authoritative instant: cleaning rolls at midnight and inspection rolls at noon (KST).
 export function rosterDates(now=Date.now()) {
  return {date:koreanDateFormat.format(now),inspectionDate:koreanDateFormat.format(now-HALF_DAY_MS)};
 }
-// Optional dated override. It has no effect outside its inspection period.
 export function inspectionOverride(period,setting) {
  const match=typeof setting==='string'&&/^(\d{4}-\d{2}-\d{2}):([0-9a-f]{32})$/.exec(setting);
  return match&&match[1]===period?{inspectionSalt:match[2]}:{};
+}
+export function cleaningResult(snapshot) {
+ const {seed,rows,unassigned}=assign(snapshot.areas,snapshot.people,snapshot.date);
+ return {version:1,seed,rows:rows.map(({area,people})=>({areaId:area.id,personIds:people.map(p=>p.id)})),passIds:unassigned.map(({person})=>person.id)};
 }
 export default {async fetch(request,env) {
  const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':ORIGIN,'Vary':'Origin','X-Content-Type-Options':'nosniff'};
@@ -56,6 +59,8 @@ export default {async fetch(request,env) {
   }
   const {results}=await env.DB.prepare('SELECT id,kind,name,category,enabled,communications FROM roster_v2 WHERE deleted_at IS NULL ORDER BY id').all();
   const dates=rosterDates();
-  const snapshot={areas:[],people:[],...dates,...inspectionOverride(dates.inspectionDate,env.INSPECTION_OVERRIDE)};for(const row of results)snapshot[row.kind].push({id:row.id,name:row.name,category:row.category,enabled:row.enabled!==0,...(row.kind==='people'?{communications:row.communications===1}:{})});return reply(snapshot);
+  const snapshot={areas:[],people:[],...dates,...inspectionOverride(dates.inspectionDate,env.INSPECTION_OVERRIDE)};
+  for(const row of results)snapshot[row.kind].push({id:row.id,name:row.name,category:row.category,enabled:row.enabled!==0,...(row.kind==='people'?{communications:row.communications===1}:{})});
+  return reply({...snapshot,cleaning:cleaningResult(snapshot)});
  }catch{return reply({error:'공유 저장소를 이용할 수 없어요. 무료 사용량 한도 또는 일시적 오류일 수 있습니다. 나중에 다시 시도해주세요.'},503);}
 }};

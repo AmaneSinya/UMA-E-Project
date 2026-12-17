@@ -1,6 +1,6 @@
 # 공유 명단 API (Workers Free + D1)
 
-운영 사이트의 배정 화면에는 Worker의 배정 결과 응답이 필요합니다. 공개 폴더의 `worker.js`는 기존 명단 API 참고본이며 운영 Worker에 그대로 덮어쓰면 배정 화면이 동작하지 않습니다.
+이 폴더의 `worker.js`와 상위 `core.js`는 운영 Worker의 API 및 배정 로직을 함께 관리하는 소스입니다. Worker는 D1의 공용 명단을 읽고 결정론적 배정 결과를 생성해 프런트엔드에 반환합니다.
 
 프런트엔드는 기존 GitHub Pages의 `Cleaning-Roster/`를 유지합니다.
 별도 Cloudflare 계정의 **Workers Free**에서 Worker와 D1 DB를 각각 1개 생성합니다.
@@ -10,7 +10,7 @@
 1. 이메일 인증이 완료된 Cloudflare 계정으로 로그인합니다.
 2. D1 `cleaning-roster` DB 생성 후 ID를 `wrangler.jsonc`에 넣습니다.
 3. `migrations/0001_roster.sql`을 해당 DB에 적용합니다.
-4. Worker를 배포하고 `DB` 바인딩을 해당 DB에 연결합니다.
+4. `cloudflare/worker.js`와 `cloudflare/core.js`를 함께 Worker 모듈로 배포하고 `DB` 바인딩을 해당 DB에 연결합니다. 대시보드 편집기를 쓸 때도 두 파일을 모두 모듈로 추가해야 합니다.
 5. 실제 반환된 Worker 주소 + `/api/roster`를 프런트 `config.js`의 API_URL로 넣습니다.
 6. GitHub Pages에서 GET / OPTIONS / POST, 다른 탭 명단 동기화, 동일 날짜 배정을 검증합니다.
 
@@ -29,6 +29,8 @@ Worker의 선택적 텍스트 변수 `INSPECTION_OVERRIDE`에 현재 회차 기�
 - 추가/삭제는 공개 UI에서 가능합니다. 소유자는 D1 콘솔에서도 관리할 수 있습니다. 정기 SQL 내보내기로 백업할 수 있습니다.
 - GET은 캐시 없이 현재 DB를 읽고, 쓰기는 원자적 SQL과 고유 제약으로 중복·경합을 처리합니다.
 
+배정은 활성 구역당 1명이며, 특정 이름이나 인원 조합을 강제·우대·동반시키는 예외 규칙을 두지 않습니다. 새 버전은 Worker 코드와 `core.js`를 함께 반영해야 합니다. 저장소 커밋은 Cloudflare 배포를 자동 실행하지 않으며, 실제 운영 반영은 별도의 배포 승인 후 진행합니다.
+
 현재 테스트는 로컬 Node 및 SQLite 검증이며 실제 Cloudflare 배포 검증을 대체하지 않습니다.
 
 ## 브라우저 대시보드로 직접 배포 (설치 불필요)
@@ -36,7 +38,7 @@ Worker의 선택적 텍스트 변수 `INSPECTION_OVERRIDE`에 현재 회차 기�
 1. Cloudflare 대시보드에서 **Storage & databases → D1 SQL Database → Create database**로 이동합니다. 이름은 `cleaning-roster`로 만듭니다.
 2. 생성한 DB의 **Console**에서 `migrations/0001_roster.sql` 내용을 실행합니다. 이미 실행했다면 다시 실행하지 마세요.
 3. **Workers & Pages → Create application → Create Worker**에서 Hello World Worker를 생성합니다. 이름 예: `cleaning-roster-api`. Free 플랜을 유지하고 유료 업그레이드나 결제는 진행하지 마세요.
-4. 생성한 Worker의 **Edit code**에서 기본 코드를 `worker.js` 전체 내용으로 교체하고 **Deploy**합니다.
+4. 생성한 Worker의 **Edit code**에서 `worker.js`와 같은 디렉터리의 `core.js` 모듈을 함께 추가하고 두 파일을 배포합니다. `worker.js`만 단독으로 붙여넣으면 import가 해석되지 않습니다.
 5. Worker의 **Bindings → Add binding → D1 database**에서 변수 이름을 대문자 **DB**, 데이터베이스를 **cleaning-roster**로 지정하고 저장/배포합니다. 일부 화면에서는 Settings의 Bindings에 있습니다.
 6. Worker의 실제 `https://....workers.dev` 주소를 dot에게 알려주세요. 비밀번호·API 토큰은 보내지 마세요. dot이 `/api/roster` 확인, GitHub Pages 연결과 실제 저장 테스트를 이어갑니다.
 

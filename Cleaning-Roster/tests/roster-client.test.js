@@ -17,3 +17,9 @@ test('only a complete server assignment is accepted; missing, mismatched, or dou
  for(const change of [{rows:[]},{passIds:[]},{passIds:['p','q']},{rows:[{areaId:'off',personIds:['p']}]},{rows:[{areaId:'a',personIds:['q']}],passIds:['p']}])
   assert.equal(validResultSnapshot({...snap,cleaning:{...cleaning,...change}}),false);
 });
+
+test('server assignment rejects legacy multi-person area rows',()=>{
+ const snap={date:'2026-11-19',areas:[{id:'a',name:'예시 구역',category:'All'}],people:[{id:'p',name:'가명 1',category:'4생'},{id:'q',name:'가명 2',category:'7생'}]};
+ const cleaning={version:1,seed:42,rows:[{areaId:'a',personIds:['p','q']}],passIds:[]};
+ assert.equal(validResultSnapshot({...snap,cleaning}),false);
+});

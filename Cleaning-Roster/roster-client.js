@@ -22,7 +22,7 @@ export function serverAssignment(snapshot) {
  const seenAreas=new Set(),rows=[],unassigned=[];
  for(const row of wire.rows){
   const area=areas.get(row?.areaId);
-  if(!area||seenAreas.has(area.id)||!Array.isArray(row.personIds)||row.personIds.length>2)return null;
+  if(!area||seenAreas.has(area.id)||!Array.isArray(row.personIds)||row.personIds.length>1)return null;
   seenAreas.add(area.id);
   const assigned=[];
   for(const id of row.personIds){
